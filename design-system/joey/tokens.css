@@ -1,0 +1,154 @@
+/* Joey design tokens — single source of truth for the app.
+   Generated from design-system/joey/MASTER.md. Components use these variables only (no raw hex). */
+
+:root {
+  /* ── Color: brand ── */
+  --color-navy: #14395E;            /* Outback Navy — text, headings, nav bar */
+  --color-amber: #E8871E;           /* Brand Amber — decorative only (rings, illustrations) */
+  --color-amber-deep: #AF5A0A;      /* Kangaroo Amber Deep — CTA fill, focus ring */
+  --color-teal: #0E7C87;            /* Billabong Teal — secondary actions, success */
+  --color-coral: #B23A26;           /* Heartbeat Coral — warnings, cooldowns */
+
+  /* ── Color: semantic (light) ── */
+  --color-background: #EEF6F1;      /* Eucalyptus Mist */
+  --color-surface: #FFFFFF;
+  --color-surface-pastel: #FBE6CC;  /* Pouch Peach — feature card, selected chips */
+  --color-well: #E2EEE7;            /* tracks, segmented controls */
+  --color-foreground: #14395E;
+  --color-muted-foreground: #4A5F73;
+  --color-subtle-foreground: #5E7184;
+  --color-pastel-ink: #8A4B0E;      /* text on Pouch Peach */
+  --color-primary: #AF5A0A;
+  --color-on-primary: #FFFFFF;
+  --color-secondary: #0E7C87;
+  --color-on-secondary: #FFFFFF;
+  --color-border: #DCE8E0;          /* dividers */
+  --color-border-control: #7D93A6;  /* input + secondary-button boundaries (3.2:1) */
+  --color-ring: #AF5A0A;
+  --color-ok: #0B6A72;      --color-ok-bg: #DCF1EF;
+  --color-warn: #8A5208;    --color-warn-bg: #FCEFD6;
+  --color-danger: #B23A26;  --color-danger-bg: #FBE4DF;
+  --color-quiet: #4A5F73;   --color-quiet-bg: #E2EEE7;
+  --color-scrim: rgba(10, 25, 41, 0.6);
+  --color-nav: #14395E;
+  --color-nav-ink: #C6D3DF;
+  --color-nav-active: #FBE6CC;
+  --color-nav-active-ink: #14395E;
+  --color-night-sky: #1E3F66;       /* nap card banner */
+  --color-on-dark: #FFFFFF;         /* text/icons on navy, sky, category fills */
+  --color-on-sky-muted: #D3DEEA;    /* secondary text on night-sky (8.6:1) */
+  --color-moon: #F2B035;            /* decorative crescent */
+  --color-live: #F6C969;            /* "running" indicator on night-sky */
+  --color-on-chart: #FFFFFF;        /* icons on category fills */
+
+  /* ── Color: category + chart ── */
+  --chart-feed: #128E9B;      --tint-feed: #DDF2EF;
+  --chart-sleep: #2F5D8C;     --tint-sleep: #E3EAF6;
+  --chart-diaper: #B7791F;    --tint-diaper: #FBF0D5;
+  --chart-care: #D9503C;      --tint-care: #FBE4DF;
+  --chart-hydration: #7A5AA6; --tint-hydration: #EEE8F6;
+  --chart-track: #E2EEE7;
+  --chart-gap: 3px;
+
+  /* ── Typography ── */
+  --font-heading: "Varela Round", ui-rounded, "Arial Rounded MT Bold", system-ui, sans-serif;
+  --font-body: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-data: var(--font-body);    /* numbers, stats, timers, small text */
+
+  --text-caption: 12px;   /* timestamps, nav labels — the floor */
+  --text-small: 14px;     /* meta lines, helper text */
+  --text-body: 16px;
+  --text-lead: 18px;
+  --text-h3: 18px;        /* list titles (body font, 700) */
+  --text-h2: 21px;        /* card titles (heading font) */
+  --text-h1: 27px;        /* screen titles (heading font) */
+  --text-display: 33px;   /* welcome + feature card */
+  --data-md: 20px;        /* legend counts, percentages */
+  --data-lg: 34px;        /* donut total */
+  --data-xl: 46px;        /* live timers */
+  --leading-tight: 1.15;
+  --leading-body: 1.5;
+
+  /* ── Spacing (4/8 rhythm, density 5/10) ── */
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-ms: 12px;
+  --space-md: 16px;
+  --space-ml: 20px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+  --space-2xl: 48px;
+  --space-3xl: 64px;
+  --gutter: 18px;
+
+  /* ── Shape ── */
+  --radius-sm: 12px;
+  --radius-md: 18px;
+  --radius-lg: 24px;
+  --radius-xl: 32px;
+  --radius-pill: 999px;
+  --border-clay: 3px;
+
+  /* ── Clay elevation (double shadow: outer drop + inner highlight/shade) ── */
+  --shadow-clay-sm: 0 2px 6px rgba(20, 57, 94, 0.08), inset 0 -2px 0 rgba(20, 57, 94, 0.05);
+  --shadow-clay-md: 0 8px 22px rgba(20, 57, 94, 0.08), 0 1px 2px rgba(20, 57, 94, 0.06), inset 0 -3px 0 rgba(20, 57, 94, 0.04);
+  --shadow-clay-lg: 0 14px 30px rgba(138, 75, 14, 0.14), inset 0 3px 0 rgba(255, 255, 255, 0.6), inset 0 -5px 0 rgba(138, 75, 14, 0.08);
+  --shadow-clay-btn: inset 0 2px 0 rgba(255, 255, 255, 0.28), inset 0 -3px 0 rgba(0, 0, 0, 0.18), 0 6px 14px rgba(175, 90, 10, 0.28);
+  --shadow-clay-pressed: inset 0 3px 6px rgba(0, 0, 0, 0.22);
+  --shadow-float: 0 12px 28px rgba(20, 57, 94, 0.3);
+
+  /* ── Motion (subtle, 2/10) ── */
+  --dur-press: 120ms;
+  --dur-state: 200ms;
+  --ease-out: cubic-bezier(0.2, 0.7, 0.3, 1);
+
+  /* ── Sizing ── */
+  --touch-min: 44px;
+  --icon-sm: 16px;
+  --icon-md: 22px;
+  --icon-lg: 26px;
+}
+
+/* 3 AM night mode: warm, low-blue, every text pair ≥ 4.5:1 */
+body.night-mode {
+  --color-background: #101B28;
+  --color-surface: #172638;
+  --color-surface-pastel: #2E2318;
+  --color-well: #213449;
+  --color-foreground: #F2DCC4;
+  --color-muted-foreground: #CDB59C;
+  --color-subtle-foreground: #A8927C;
+  --color-pastel-ink: #F3C58F;
+  --color-primary: #E59A4E;
+  --color-on-primary: #1A1108;
+  --color-secondary: #4FB3AA;
+  --color-on-secondary: #0C1A1A;
+  --color-border: #26394D;
+  --color-border-control: #6E86A0;
+  --color-ring: #E59A4E;
+  --color-ok: #86D0C2;      --color-ok-bg: #16322F;
+  --color-warn: #F0BE72;    --color-warn-bg: #38270F;
+  --color-danger: #F49A84;  --color-danger-bg: #3C1E18;
+  --color-quiet: #CDB59C;   --color-quiet-bg: #213449;
+  --color-scrim: rgba(3, 8, 14, 0.72);
+  --color-nav: #0A1420;
+  --color-nav-ink: #A8927C;
+  --color-nav-active: #E59A4E;
+  --color-nav-active-ink: #1A1108;
+  --color-night-sky: #0C1726;
+  --color-on-sky-muted: #CDB59C;
+  --color-on-chart: #10161D;
+
+  --chart-feed: #4FB3AA;      --tint-feed: #16322F;
+  --chart-sleep: #8EA2D6;     --tint-sleep: #1D2A45;
+  --chart-diaper: #D9A845;    --tint-diaper: #33280F;
+  --chart-care: #E07A63;      --tint-care: #3C1E18;
+  --chart-hydration: #B39AD9; --tint-hydration: #2A2140;
+  --chart-track: #213449;
+
+  --shadow-clay-sm: 0 1px 0 rgba(0, 0, 0, 0.35);
+  --shadow-clay-md: 0 1px 0 rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  --shadow-clay-lg: 0 10px 24px rgba(0, 0, 0, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.05);
+  --shadow-clay-btn: inset 0 2px 0 rgba(255, 255, 255, 0.2), inset 0 -3px 0 rgba(0, 0, 0, 0.25);
+  --shadow-float: 0 12px 28px rgba(0, 0, 0, 0.55);
+}
