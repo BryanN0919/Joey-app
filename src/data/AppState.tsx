@@ -1,11 +1,12 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import { useLiveQuery } from './hooks';
-import { DEFAULT_SETTINGS, getBaby, getSettings, getTimers } from './repo';
-import type { ActiveTimer, Baby, Settings, TimerType } from './types';
+import { DEFAULT_SETTINGS, getBaby, getMe, getSettings, getTimers } from './repo';
+import type { ActiveTimer, Baby, Me, Settings, TimerType } from './types';
 
 type AppState = {
   ready: boolean;
   baby: Baby | null;
+  me: Me | null;
   settings: Settings;
   timers: ActiveTimer[];
   timer: (type: TimerType) => ActiveTimer | undefined;
@@ -14,13 +15,15 @@ type AppState = {
 const Ctx = createContext<AppState | null>(null);
 
 export function AppStateProvider({ children }: { children: ReactNode }) {
-  const baby = useLiveQuery(getBaby, ['babies'], []);
+  const baby = useLiveQuery(getBaby, ['babies', 'family'], []);
+  const me = useLiveQuery(getMe, ['family'], []);
   const settings = useLiveQuery(getSettings, ['settings'], []);
   const timers = useLiveQuery((db) => (baby ? getTimers(db, baby.id) : Promise.resolve([])), ['timers'], [baby?.id]);
 
   const value: AppState = {
-    ready: baby !== undefined && settings !== undefined,
+    ready: baby !== undefined && me !== undefined && settings !== undefined,
     baby: baby ?? null,
+    me: me ?? null,
     settings: settings ?? DEFAULT_SETTINGS,
     timers: timers ?? [],
     timer: (type) => (timers ?? []).find((t) => t.type === type),
@@ -34,7 +37,8 @@ export function useApp(): AppState {
   return v;
 }
 
-const NO_BABY: Baby = { id: '', name: '', birthDate: '' };
+const NO_BABY: Baby = { id: '', familyId: '', name: '', birthDate: '' };
+const NO_ME: Me = { id: '', familyId: '', name: '', permission: 'view' };
 
 /**
  * For screens shown after setup (a baby exists). Returns an empty placeholder for the
@@ -42,4 +46,9 @@ const NO_BABY: Baby = { id: '', name: '', birthDate: '' };
  */
 export function useBaby(): Baby {
   return useApp().baby ?? NO_BABY;
+}
+
+/** The caregiver using this phone. Pass `me.id` as the author of writes; show `me.name`. */
+export function useMe(): Me {
+  return useApp().me ?? NO_ME;
 }

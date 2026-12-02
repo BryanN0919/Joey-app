@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { Button, Card, Screen, SectionLabel, T } from '@/components/ui';
 import { TimeField } from '@/components/TimeField';
-import { saveBaby, setSetting } from '@/data/repo';
+import { ensureFamily, saveBaby } from '@/data/repo';
 import { toISODate } from '@/lib/time';
 import { useTheme } from '@/theme/theme';
 import { fonts, radius } from '@/theme/tokens';
@@ -36,7 +36,7 @@ export default function Setup() {
 
   const save = async () => {
     setSaving(true);
-    await setSetting(db, 'caregiverName', me.trim() || 'You');
+    await ensureFamily(db, me.trim() || 'You');
     await saveBaby(db, { name: name.trim(), birthDate: toISODate(new Date(birth)) });
     router.replace('/');
   };

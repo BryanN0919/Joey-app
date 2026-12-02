@@ -5,7 +5,7 @@ import * as Haptics from 'expo-haptics';
 import { Icon } from '@/components/Icon';
 import { useToast } from '@/components/Toast';
 import { Button, Card, Row, Screen, T } from '@/components/ui';
-import { useApp, useBaby } from '@/data/AppState';
+import { useApp, useBaby, useMe } from '@/data/AppState';
 import { startSleep, stopSleep, undoStopSleep } from '@/data/actions';
 import { useLiveQuery, useNow } from '@/data/hooks';
 import { entriesBetween, lastEntryOfTypes } from '@/data/repo';
@@ -26,7 +26,7 @@ export default function SleepHome() {
   const k = cat('sleep');
   const now = useNow(1000);
   const day = startOfDay(now);
-  const me = settings.caregiverName;
+  const { id: me } = useMe();
   const sleepTimer = timer('sleep');
   const fmt = (t: number) => formatClock(t, settings.use24h);
 

@@ -1,7 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { randomUUID } from 'expo-crypto';
 import { notifyChange } from './events';
-import type { ActiveTimer, AnyEntry, Baby, EntryDataMap, EntryType, Segment, Settings, TimerType } from './types';
+import type { ActiveTimer, AnyEntry, Baby, EntryDataMap, EntryType, Me, Segment, Settings, TimerType } from './types';
 
 // ---------- rows ----------
 
@@ -15,11 +15,20 @@ type EntryRow = {
   data: string;
   created_by: string;
   updated_by: string;
+  created_name: string | null;
+  updated_name: string | null;
   created_at: number;
   updated_at: number;
   deleted_at: number | null;
   version: number;
 };
+
+/** Every entry read goes through this, so authors come back with their current names. */
+const ENTRY = `SELECT e.*, cb.display_name AS created_name, ub.display_name AS updated_name FROM entries e
+  LEFT JOIN caregivers cb ON cb.id = e.created_by LEFT JOIN caregivers ub ON ub.id = e.updated_by`;
+
+/** Keeps updated_at moving forward even if this phone's clock is behind the last editor's. */
+const BUMP = 'updated_at = MAX(?, updated_at + 1), version = version + 1, synced = 0';
 
 function toEntry(r: EntryRow): AnyEntry {
   return {
@@ -30,8 +39,9 @@ function toEntry(r: EntryRow): AnyEntry {
     endTime: r.end_time,
     notes: r.notes,
     data: JSON.parse(r.data),
-    createdBy: r.created_by,
-    updatedBy: r.updated_by,
+    createdBy: r.created_name ?? 'Caregiver',
+    updatedBy: r.updated_name ?? 'Caregiver',
+    createdById: r.created_by,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
     deletedAt: r.deleted_at,
@@ -41,7 +51,7 @@ function toEntry(r: EntryRow): AnyEntry {
 
 // ---------- settings ----------
 
-export const DEFAULT_SETTINGS: Settings = { caregiverName: 'You', units: 'oz', use24h: false, nightMode: false };
+export const DEFAULT_SETTINGS: Settings = { units: 'oz', use24h: false, nightMode: false };
 
 export async function getSettings(db: SQLiteDatabase): Promise<Settings> {
   const rows = await db.getAllAsync<{ key: string; value: string }>('SELECT key, value FROM settings');
@@ -57,20 +67,67 @@ export async function setSetting<K extends keyof Settings>(db: SQLiteDatabase, k
   notifyChange('settings');
 }
 
+// ---------- family and caregivers ----------
+
+export async function getMe(db: SQLiteDatabase): Promise<Me | null> {
+  return db.getFirstAsync<Me>(
+    `SELECT c.id, c.family_id AS familyId, c.display_name AS name, c.permission
+     FROM sync_state s JOIN caregivers c ON c.id = s.caregiver_id WHERE s.active = 1`,
+  );
+}
+
+/** Makes sure this phone has a family with "me" in it. The ids are reused when the family is uploaded. */
+export async function ensureFamily(db: SQLiteDatabase, myName: string): Promise<Me> {
+  const existing = await getMe(db);
+  if (existing) {
+    await renameMe(db, myName);
+    return { ...existing, name: myName };
+  }
+  const familyId = randomUUID();
+  const id = randomUUID();
+  const now = Date.now();
+  await db.withTransactionAsync(async () => {
+    await db.runAsync('INSERT INTO families (id, created_at, updated_at) VALUES (?, ?, ?)', familyId, now, now);
+    await db.runAsync(
+      'INSERT INTO caregivers (id, family_id, display_name, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+      id,
+      familyId,
+      myName,
+      now,
+      now,
+    );
+    await db.runAsync('INSERT INTO sync_state (family_id, caregiver_id, active) VALUES (?, ?, 1)', familyId, id);
+  });
+  notifyChange('family');
+  return { id, familyId, name: myName, permission: 'full' };
+}
+
+export async function renameMe(db: SQLiteDatabase, name: string) {
+  await db.runAsync(
+    `UPDATE caregivers SET display_name = ?, ${BUMP} WHERE id = (SELECT caregiver_id FROM sync_state WHERE active = 1)`,
+    name,
+    Date.now(),
+  );
+  notifyChange('family');
+  notifyChange('entries'); // entries show the author's name
+}
+
 // ---------- babies ----------
 
 export async function getBaby(db: SQLiteDatabase): Promise<Baby | null> {
-  const r = await db.getFirstAsync<{ id: string; name: string; birth_date: string }>(
-    'SELECT id, name, birth_date FROM babies WHERE deleted_at IS NULL ORDER BY created_at LIMIT 1',
+  const r = await db.getFirstAsync<{ id: string; family_id: string; name: string; birth_date: string }>(
+    `SELECT b.id, b.family_id, b.name, b.birth_date FROM babies b
+     JOIN sync_state s ON s.family_id = b.family_id AND s.active = 1
+     WHERE b.deleted_at IS NULL ORDER BY b.created_at LIMIT 1`,
   );
-  return r ? { id: r.id, name: r.name, birthDate: r.birth_date } : null;
+  return r ? { id: r.id, familyId: r.family_id, name: r.name, birthDate: r.birth_date } : null;
 }
 
 export async function saveBaby(db: SQLiteDatabase, baby: { id?: string; name: string; birthDate: string }): Promise<string> {
   const now = Date.now();
   if (baby.id) {
     await db.runAsync(
-      'UPDATE babies SET name = ?, birth_date = ?, updated_at = ?, version = version + 1, synced = 0 WHERE id = ?',
+      `UPDATE babies SET name = ?, birth_date = ?, ${BUMP} WHERE id = ? AND deleted_at IS NULL`,
       baby.name,
       baby.birthDate,
       now,
@@ -79,10 +136,13 @@ export async function saveBaby(db: SQLiteDatabase, baby: { id?: string; name: st
     notifyChange('babies');
     return baby.id;
   }
+  const me = await getMe(db);
+  if (!me) throw new Error('saveBaby needs a family; call ensureFamily first');
   const id = randomUUID();
   await db.runAsync(
-    'INSERT INTO babies (id, name, birth_date, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+    'INSERT INTO babies (id, family_id, name, birth_date, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
     id,
+    me.familyId,
     baby.name,
     baby.birthDate,
     now,
@@ -95,6 +155,8 @@ export async function saveBaby(db: SQLiteDatabase, baby: { id?: string; name: st
 // ---------- entries ----------
 
 export type NewEntry<T extends EntryType> = {
+  /** Set when a timer becomes an entry: the timer's id, so two phones stopping it make one entry. */
+  id?: string;
   babyId: string;
   type: T;
   startTime: number;
@@ -104,12 +166,14 @@ export type NewEntry<T extends EntryType> = {
 };
 
 export async function addEntry<T extends EntryType>(db: SQLiteDatabase, e: NewEntry<T>, by: string): Promise<string> {
-  const id = randomUUID();
+  const id = e.id ?? randomUUID();
   const now = Date.now();
   await db.runAsync(
-    `INSERT INTO entries (id, baby_id, type, start_time, end_time, notes, data, created_by, updated_by, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO entries (id, family_id, baby_id, type, start_time, end_time, notes, data, created_by, updated_by, created_at, updated_at)
+     VALUES (?, COALESCE((SELECT family_id FROM babies WHERE id = ?), ''), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT (id) DO NOTHING`,
     id,
+    e.babyId,
     e.babyId,
     e.type,
     e.startTime,
@@ -128,12 +192,12 @@ export async function addEntry<T extends EntryType>(db: SQLiteDatabase, e: NewEn
 export async function updateEntry<T extends EntryType>(
   db: SQLiteDatabase,
   id: string,
-  e: Omit<NewEntry<T>, 'babyId' | 'type'>,
+  e: Omit<NewEntry<T>, 'id' | 'babyId' | 'type'>,
   by: string,
 ) {
   await db.runAsync(
-    `UPDATE entries SET start_time = ?, end_time = ?, notes = ?, data = ?, updated_by = ?, updated_at = ?,
-       version = version + 1, synced = 0 WHERE id = ?`,
+    `UPDATE entries SET start_time = ?, end_time = ?, notes = ?, data = ?, updated_by = ?, ${BUMP}
+     WHERE id = ? AND deleted_at IS NULL`,
     e.startTime,
     e.endTime ?? null,
     e.notes?.trim() ? e.notes.trim() : null,
@@ -149,7 +213,7 @@ export async function updateEntry<T extends EntryType>(
 export async function deleteEntry(db: SQLiteDatabase, id: string) {
   const now = Date.now();
   await db.runAsync(
-    'UPDATE entries SET deleted_at = ?, updated_at = ?, version = version + 1, synced = 0 WHERE id = ?',
+    `UPDATE entries SET deleted_at = ?, ${BUMP} WHERE id = ? AND deleted_at IS NULL`,
     now,
     now,
     id,
@@ -157,27 +221,32 @@ export async function deleteEntry(db: SQLiteDatabase, id: string) {
   notifyChange('entries');
 }
 
+/** Undo for delete. Makes a copy with a new id, because a synced delete always wins over later edits. */
 export async function restoreEntry(db: SQLiteDatabase, id: string) {
+  const now = Date.now();
   await db.runAsync(
-    'UPDATE entries SET deleted_at = NULL, updated_at = ?, version = version + 1, synced = 0 WHERE id = ?',
-    Date.now(),
+    `INSERT INTO entries (id, family_id, baby_id, type, start_time, end_time, notes, data, created_by, updated_by, created_at, updated_at)
+     SELECT ?, family_id, baby_id, type, start_time, end_time, notes, data, created_by, updated_by, created_at, ?
+     FROM entries WHERE id = ? AND deleted_at IS NOT NULL`,
+    randomUUID(),
+    now,
     id,
   );
   notifyChange('entries');
 }
 
 export async function getEntry(db: SQLiteDatabase, id: string): Promise<AnyEntry | null> {
-  const r = await db.getFirstAsync<EntryRow>('SELECT * FROM entries WHERE id = ?', id);
+  const r = await db.getFirstAsync<EntryRow>(`${ENTRY} WHERE e.id = ?`, id);
   return r ? toEntry(r) : null;
 }
 
 /** Entries that touch [from, to): started inside it, or (for sleep) still overlapping it. */
 export async function entriesBetween(db: SQLiteDatabase, babyId: string, from: number, to: number): Promise<AnyEntry[]> {
   const rows = await db.getAllAsync<EntryRow>(
-    `SELECT * FROM entries
-     WHERE baby_id = ? AND deleted_at IS NULL
-       AND start_time < ? AND (start_time >= ? OR (end_time IS NOT NULL AND end_time > ?))
-     ORDER BY start_time DESC`,
+    `${ENTRY}
+     WHERE e.baby_id = ? AND e.deleted_at IS NULL
+       AND e.start_time < ? AND (e.start_time >= ? OR (e.end_time IS NOT NULL AND e.end_time > ?))
+     ORDER BY e.start_time DESC`,
     babyId,
     to,
     from,
@@ -189,8 +258,8 @@ export async function entriesBetween(db: SQLiteDatabase, babyId: string, from: n
 export async function lastEntryOfTypes(db: SQLiteDatabase, babyId: string, types: EntryType[]): Promise<AnyEntry | null> {
   const marks = types.map(() => '?').join(', ');
   const r = await db.getFirstAsync<EntryRow>(
-    `SELECT * FROM entries WHERE baby_id = ? AND deleted_at IS NULL AND type IN (${marks})
-     ORDER BY start_time DESC LIMIT 1`,
+    `${ENTRY} WHERE e.baby_id = ? AND e.deleted_at IS NULL AND e.type IN (${marks})
+     ORDER BY e.start_time DESC LIMIT 1`,
     babyId,
     ...types,
   );
@@ -199,8 +268,8 @@ export async function lastEntryOfTypes(db: SQLiteDatabase, babyId: string, types
 
 export async function sleepOverlaps(db: SQLiteDatabase, babyId: string, start: number, end: number, excludeId?: string) {
   const rows = await db.getAllAsync<EntryRow>(
-    `SELECT * FROM entries WHERE baby_id = ? AND type = 'sleep' AND deleted_at IS NULL
-       AND start_time < ? AND COALESCE(end_time, ?) > ? AND id != ?`,
+    `${ENTRY} WHERE e.baby_id = ? AND e.type = 'sleep' AND e.deleted_at IS NULL
+       AND e.start_time < ? AND COALESCE(e.end_time, ?) > ? AND e.id != ?`,
     babyId,
     end,
     Number.MAX_SAFE_INTEGER,
@@ -229,7 +298,7 @@ export async function getTimers(db: SQLiteDatabase, babyId: string): Promise<Act
     segments: string;
     started_by: string;
     updated_at: number;
-  }>('SELECT * FROM active_timers WHERE baby_id = ?', babyId);
+  }>('SELECT * FROM active_timers WHERE baby_id = ? AND deleted_at IS NULL', babyId);
   return rows.map((r) => ({
     id: r.id,
     babyId: r.baby_id,
@@ -241,30 +310,37 @@ export async function getTimers(db: SQLiteDatabase, babyId: string): Promise<Act
 }
 
 export async function saveTimer(db: SQLiteDatabase, babyId: string, type: TimerType, segments: Segment[], by: string) {
+  const now = Date.now();
   await db.runAsync(
-    `INSERT INTO active_timers (id, baby_id, type, segments, started_by, updated_at) VALUES (?, ?, ?, ?, ?, ?)
-     ON CONFLICT (baby_id, type) DO UPDATE SET segments = excluded.segments, updated_at = excluded.updated_at`,
+    `INSERT INTO active_timers (id, family_id, baby_id, type, segments, started_by, created_at, updated_at)
+     VALUES (?, COALESCE((SELECT family_id FROM babies WHERE id = ?), ''), ?, ?, ?, ?, ?, ?)
+     ON CONFLICT (baby_id, type) WHERE deleted_at IS NULL DO UPDATE SET segments = excluded.segments,
+       updated_at = MAX(excluded.updated_at, updated_at + 1), version = version + 1, synced = 0`,
     randomUUID(),
+    babyId,
     babyId,
     type,
     JSON.stringify(segments),
     by,
-    Date.now(),
+    now,
+    now,
   );
   notifyChange('timers');
 }
 
 export async function clearTimer(db: SQLiteDatabase, babyId: string, type: TimerType) {
-  await db.runAsync('DELETE FROM active_timers WHERE baby_id = ? AND type = ?', babyId, type);
+  const now = Date.now();
+  await db.runAsync(`UPDATE active_timers SET deleted_at = ?, ${BUMP} WHERE baby_id = ? AND type = ? AND deleted_at IS NULL`, now, now, babyId, type);
   notifyChange('timers');
 }
 
 // ---------- danger zone ----------
 
 export async function deleteAllData(db: SQLiteDatabase) {
-  await db.execAsync('DELETE FROM entries; DELETE FROM active_timers; DELETE FROM babies; DELETE FROM settings;');
+  await db.execAsync('DELETE FROM entries; DELETE FROM active_timers; DELETE FROM babies; DELETE FROM caregivers; DELETE FROM families; DELETE FROM sync_state; DELETE FROM settings;');
   notifyChange('entries');
   notifyChange('timers');
   notifyChange('babies');
+  notifyChange('family');
   notifyChange('settings');
 }

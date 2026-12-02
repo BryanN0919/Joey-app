@@ -2,7 +2,7 @@ import { Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import * as Haptics from 'expo-haptics';
-import { useApp } from '@/data/AppState';
+import { useApp, useMe } from '@/data/AppState';
 import { stopSleep, undoStopSleep } from '@/data/actions';
 import { useNow } from '@/data/hooks';
 import { elapsed, isRunning, runningSide } from '@/lib/timer';
@@ -14,7 +14,8 @@ import { T } from './ui';
 
 /** Floating pill above the tab bar while any timer exists (spec §1). */
 export function TimerPill({ bottom }: { bottom: number }) {
-  const { timers, settings } = useApp();
+  const { timers } = useApp();
+  const { id: me } = useMe();
   const { c, cat, night } = useTheme();
   const router = useRouter();
   const db = useSQLiteContext();
@@ -44,8 +45,8 @@ export function TimerPill({ bottom }: { bottom: number }) {
       return;
     }
     const snapshot = timer;
-    const id = await stopSleep(db, timer, settings.caregiverName);
-    toast({ text: 'Sleep saved', actionLabel: 'Undo', onAction: () => undoStopSleep(db, id, snapshot, settings.caregiverName) });
+    const id = await stopSleep(db, timer, me);
+    toast({ text: 'Sleep saved', actionLabel: 'Undo', onAction: () => undoStopSleep(db, id, snapshot, me) });
   };
 
   return (

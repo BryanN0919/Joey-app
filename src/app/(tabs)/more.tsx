@@ -5,8 +5,8 @@ import { useSQLiteContext } from 'expo-sqlite';
 import Constants from 'expo-constants';
 import { TimeField } from '@/components/TimeField';
 import { Button, Card, Row, Screen, SectionLabel, Segmented, T, ToggleRow } from '@/components/ui';
-import { useApp, useBaby } from '@/data/AppState';
-import { deleteAllData, saveBaby, setSetting } from '@/data/repo';
+import { useApp, useBaby, useMe } from '@/data/AppState';
+import { deleteAllData, renameMe, saveBaby, setSetting } from '@/data/repo';
 import { parseISODate, toISODate } from '@/lib/time';
 import { useTheme } from '@/theme/theme';
 import { fonts } from '@/theme/tokens';
@@ -17,12 +17,13 @@ export default function More() {
   const router = useRouter();
   const baby = useBaby();
   const { settings } = useApp();
+  const myName = useMe().name;
   const { c } = useTheme();
   const [babyName, setBabyName] = useState(baby.name);
-  const [me, setMe] = useState(settings.caregiverName);
+  const [me, setMe] = useState(myName);
 
   useEffect(() => setBabyName(baby.name), [baby.name]);
-  useEffect(() => setMe(settings.caregiverName), [settings.caregiverName]);
+  useEffect(() => setMe(myName), [myName]);
 
   const input = { flex: 1, minHeight: 48, textAlign: 'right' as const, fontFamily: fonts['800'], fontSize: 15, color: c.primary };
   const birth = parseISODate(baby.birthDate)?.getTime() ?? Date.now();
@@ -52,7 +53,7 @@ export default function More() {
       <Card style={{ paddingVertical: 2 }}>
         <Row style={{ minHeight: 52 }}>
           <T size={15}>Your name</T>
-          <TextInput value={me} onChangeText={setMe} onEndEditing={() => setSetting(db, 'caregiverName', me.trim() || 'You')} accessibilityLabel="Your name" style={input} />
+          <TextInput value={me} onChangeText={setMe} onEndEditing={() => renameMe(db, me.trim() || 'You')} accessibilityLabel="Your name" style={input} />
         </Row>
       </Card>
 

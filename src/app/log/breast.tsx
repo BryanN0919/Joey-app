@@ -6,7 +6,7 @@ import * as Haptics from 'expo-haptics';
 import { TimeField } from '@/components/TimeField';
 import { useToast } from '@/components/Toast';
 import { Button, Card, ChipGroup, LoggedBy, NotesField, Row, Segmented, SectionLabel, Sheet, Stepper, T } from '@/components/ui';
-import { useApp, useBaby } from '@/data/AppState';
+import { useApp, useBaby, useMe } from '@/data/AppState';
 import { saveBreastTimer } from '@/data/actions';
 import { useLiveQuery, useNow } from '@/data/hooks';
 import { addEntry, clearTimer, deleteEntry, getEntry, lastEntryOfTypes, saveTimer, updateEntry } from '@/data/repo';
@@ -32,7 +32,7 @@ export default function LogBreast() {
   const { c, cat, night } = useTheme();
   const k = cat('breast');
   const now = useNow();
-  const me = settings.caregiverName;
+  const { id: me, name: myName } = useMe();
   const t = timer('breast');
 
   const [mode, setMode] = useState<'timer' | 'manual'>(id || manual ? 'manual' : 'timer');
@@ -211,7 +211,7 @@ export default function LogBreast() {
       </View>
       <NotesField value={notes} onChange={setNotes} />
       <LoggedBy
-        name={meta?.createdBy ?? me}
+        name={meta?.createdBy ?? myName}
         extra={meta && meta.updatedBy !== meta.createdBy ? `last edited by ${meta.updatedBy} at ${formatClock(meta.updatedAt, settings.use24h)}` : undefined}
       />
       {id ? (

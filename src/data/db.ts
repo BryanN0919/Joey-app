@@ -1,7 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 export const DATABASE_NAME = 'joey.db';
-const DATABASE_VERSION = 1;
+const DATABASE_VERSION = 2;
 
 /**
  * Local-first schema. Every synced table carries created/updated/deleted timestamps and a
@@ -64,5 +64,94 @@ export async function migrateDbIfNeeded(db: SQLiteDatabase) {
     `);
   }
 
-  await db.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);
+  if (current < 1) await db.execAsync('PRAGMA user_version = 1');
+
+  if (current < 2) {
+    // All or nothing: if any statement fails, the phone keeps its version 1 data untouched.
+    try {
+      await db.execAsync(`BEGIN IMMEDIATE; ${V2} PRAGMA user_version = 2; COMMIT;`);
+    } catch (err) {
+      await db.execAsync('ROLLBACK').catch(() => {});
+      throw err;
+    }
+  }
 }
+
+const NOW = `CAST(strftime('%s', 'now') AS INTEGER) * 1000`;
+const UUID = `lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)), 2) || '-' ||
+  substr('89ab', 1 + (random() & 3), 1) || substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6)))`;
+
+/**
+ * Version 2: families and caregivers. Step 1 had one person per phone, so everything already
+ * logged is credited to that person. Authors are caregiver ids from here on, not typed names.
+ */
+const V2 = `
+  CREATE TABLE families (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    deleted_at INTEGER,
+    version INTEGER NOT NULL DEFAULT 1,
+    synced INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE TABLE caregivers (
+    id TEXT PRIMARY KEY NOT NULL,
+    family_id TEXT NOT NULL,
+    account_id TEXT,
+    display_name TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT 'parent',
+    avatar_color TEXT,
+    permission TEXT NOT NULL DEFAULT 'full',
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    deleted_at INTEGER,
+    version INTEGER NOT NULL DEFAULT 1,
+    synced INTEGER NOT NULL DEFAULT 0
+  );
+  -- This phone's link to each family: who "me" is, which family is showing, how far it has pulled.
+  CREATE TABLE sync_state (
+    family_id TEXT PRIMARY KEY NOT NULL,
+    caregiver_id TEXT NOT NULL,
+    active INTEGER NOT NULL DEFAULT 0,
+    cursors TEXT NOT NULL DEFAULT '{}'
+  );
+  CREATE UNIQUE INDEX idx_one_active_family ON sync_state (active) WHERE active = 1;
+
+  ALTER TABLE babies ADD COLUMN family_id TEXT NOT NULL DEFAULT '';
+  ALTER TABLE entries ADD COLUMN family_id TEXT NOT NULL DEFAULT '';
+
+  INSERT INTO families (id, created_at, updated_at)
+    SELECT ${UUID}, ${NOW}, ${NOW} WHERE EXISTS (SELECT 1 FROM babies);
+  INSERT INTO caregivers (id, family_id, display_name, created_at, updated_at)
+    SELECT ${UUID}, id, COALESCE((SELECT json_extract(value, '$') FROM settings WHERE key = 'caregiverName'), 'You'), ${NOW}, ${NOW}
+    FROM families;
+  INSERT INTO sync_state (family_id, caregiver_id, active) SELECT family_id, id, 1 FROM caregivers;
+  DELETE FROM settings WHERE key = 'caregiverName' AND EXISTS (SELECT 1 FROM caregivers);
+
+  UPDATE babies SET family_id = (SELECT id FROM families);
+  UPDATE entries SET family_id = (SELECT id FROM families),
+    created_by = (SELECT id FROM caregivers), updated_by = (SELECT id FROM caregivers)
+    WHERE EXISTS (SELECT 1 FROM families);
+
+  -- Rebuilt so finished timers can stay as soft deletes; only one live timer per baby and type.
+  ALTER TABLE active_timers RENAME TO active_timers_v1;
+  CREATE TABLE active_timers (
+    id TEXT PRIMARY KEY NOT NULL,
+    family_id TEXT NOT NULL,
+    baby_id TEXT NOT NULL,
+    type TEXT NOT NULL,
+    segments TEXT NOT NULL,
+    started_by TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    deleted_at INTEGER,
+    version INTEGER NOT NULL DEFAULT 1,
+    synced INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE UNIQUE INDEX idx_one_live_timer ON active_timers (baby_id, type) WHERE deleted_at IS NULL;
+  INSERT INTO active_timers (id, family_id, baby_id, type, segments, started_by, created_at, updated_at)
+    SELECT t.id, c.family_id, t.baby_id, t.type, t.segments, c.id, t.updated_at, t.updated_at
+    FROM active_timers_v1 t, caregivers c;
+  DROP TABLE active_timers_v1;
+`;

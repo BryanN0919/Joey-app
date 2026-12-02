@@ -21,7 +21,7 @@ export async function stopSleep(
   const end = isRunning(timer.segments) ? now : lastEnd(timer.segments, now);
   const id = await addEntry(
     db,
-    { babyId: timer.babyId, type: 'sleep', startTime: start, endTime: end, notes, data: { kind: suggestSleepKind(start), ...extra } },
+    { id: timer.id, babyId: timer.babyId, type: 'sleep', startTime: start, endTime: end, notes, data: { kind: suggestSleepKind(start), ...extra } },
     by,
   );
   await clearTimer(db, timer.babyId, 'sleep');
@@ -51,7 +51,7 @@ export async function saveBreastTimer(
   };
   const id = await addEntry(
     db,
-    { babyId: timer.babyId, type: 'breast', startTime: firstStart(segs) ?? now, endTime: lastEnd(segs, now), notes, data },
+    { id: timer.id, babyId: timer.babyId, type: 'breast', startTime: firstStart(segs) ?? now, endTime: lastEnd(segs, now), notes, data },
     by,
   );
   await clearTimer(db, timer.babyId, 'breast');

@@ -7,7 +7,7 @@ import { Icon } from '@/components/Icon';
 import { TimeField } from '@/components/TimeField';
 import { useToast } from '@/components/Toast';
 import { Button, Card, ChipGroup, LoggedBy, NotesField, Row, SectionLabel, Sheet, T, ToggleRow } from '@/components/ui';
-import { useApp, useBaby } from '@/data/AppState';
+import { useApp, useBaby, useMe } from '@/data/AppState';
 import { useNow } from '@/data/hooks';
 import { addEntry, deleteEntry, getEntry, updateEntry } from '@/data/repo';
 import type { DiaperData } from '@/data/types';
@@ -48,7 +48,7 @@ export default function LogDiaper() {
   const { c, cat, night } = useTheme();
   const k = cat('diaper');
   const now = useNow(30_000);
-  const me = settings.caregiverName;
+  const { id: me, name: myName } = useMe();
 
   const [kind, setKind] = useState<DiaperData['kind']>('wet');
   const [color, setColor] = useState<DiaperData['color']>();
@@ -172,7 +172,7 @@ export default function LogDiaper() {
 
       <NotesField value={notes} onChange={setNotes} />
       <LoggedBy
-        name={meta?.createdBy ?? me}
+        name={meta?.createdBy ?? myName}
         extra={meta && meta.updatedBy !== meta.createdBy ? `last edited by ${meta.updatedBy} at ${formatClock(meta.updatedAt, settings.use24h)}` : undefined}
       />
       {id ? (

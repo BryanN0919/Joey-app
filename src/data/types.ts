@@ -49,8 +49,10 @@ export type Entry<T extends EntryType = EntryType> = {
   endTime: number | null;
   notes: string | null;
   data: EntryDataMap[T];
+  /** Caregiver names, for display. */
   createdBy: string;
   updatedBy: string;
+  createdById: string;
   createdAt: number;
   updatedAt: number;
   deletedAt: number | null;
@@ -68,18 +70,28 @@ export type ActiveTimer = {
   babyId: string;
   type: TimerType;
   segments: Segment[];
-  startedBy: string;
+  startedBy: string; // caregiver id
   updatedAt: number;
 };
 
 export type Baby = {
   id: string;
+  familyId: string;
   name: string;
   birthDate: string; // YYYY-MM-DD
 };
 
+export type Permission = 'full' | 'log' | 'view';
+
+/** The caregiver using this phone, in the family being shown. */
+export type Me = {
+  id: string;
+  familyId: string;
+  name: string;
+  permission: Permission;
+};
+
 export type Settings = {
-  caregiverName: string;
   units: 'oz' | 'ml';
   use24h: boolean;
   nightMode: boolean;

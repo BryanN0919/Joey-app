@@ -7,7 +7,7 @@ import { Icon } from '@/components/Icon';
 import { TimeField } from '@/components/TimeField';
 import { useToast } from '@/components/Toast';
 import { Button, Card, ChipGroup, LoggedBy, NotesField, Row, SectionLabel, Sheet, Stepper, T } from '@/components/ui';
-import { useApp, useBaby } from '@/data/AppState';
+import { useApp, useBaby, useMe } from '@/data/AppState';
 import { useNow } from '@/data/hooks';
 import { addEntry, deleteEntry, getEntry, updateEntry } from '@/data/repo';
 import type { BottleData } from '@/data/types';
@@ -29,7 +29,7 @@ export default function LogBottle() {
   const { c, cat, night } = useTheme();
   const k = cat('bottle');
   const now = useNow(30_000);
-  const me = settings.caregiverName;
+  const { id: me, name: myName } = useMe();
 
   const [unit, setUnit] = useState<'oz' | 'ml'>(settings.units);
   const [amount, setAmount] = useState(settings.units === 'oz' ? 4 : 120);
@@ -183,7 +183,7 @@ export default function LogBottle() {
 
       <NotesField value={notes} onChange={setNotes} />
       <LoggedBy
-        name={meta?.createdBy ?? me}
+        name={meta?.createdBy ?? myName}
         extra={meta && meta.updatedBy !== meta.createdBy ? `last edited by ${meta.updatedBy} at ${formatClock(meta.updatedAt, settings.use24h)}` : undefined}
       />
       {id ? (

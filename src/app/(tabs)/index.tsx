@@ -6,7 +6,7 @@ import { DayBar } from '@/components/DayBar';
 import { Icon, type IconName } from '@/components/Icon';
 import { useToast } from '@/components/Toast';
 import { Button, Card, IconButton, Row, Screen, T } from '@/components/ui';
-import { useApp, useBaby } from '@/data/AppState';
+import { useApp, useBaby, useMe } from '@/data/AppState';
 import { startSleep, stopSleep, undoStopSleep } from '@/data/actions';
 import { useLiveQuery, useNow } from '@/data/hooks';
 import { addEntry, deleteEntry, entriesBetween, lastEntryOfTypes, setSetting } from '@/data/repo';
@@ -28,7 +28,7 @@ export default function Home() {
   const { c, cat, night } = useTheme();
   const now = useNow(1000);
   const dayStart = startOfDay(now);
-  const me = settings.caregiverName;
+  const { id: me } = useMe();
 
   const today = useLiveQuery((d) => entriesBetween(d, baby.id, dayStart, dayStart + DAY), ['entries'], [baby.id, dayStart]) ?? [];
   const lastSleep = useLiveQuery((d) => lastEntryOfTypes(d, baby.id, ['sleep']), ['entries'], [baby.id]);
