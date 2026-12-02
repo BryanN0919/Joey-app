@@ -58,7 +58,7 @@ export default function SignIn() {
         />
         <Button label={busy ? 'Sending…' : 'Email me a code'} big disabled={!isEmail(email) || busy} onPress={send} />
         <Button label="I already have a code" variant="ghost" disabled={!isEmail(email) || busy} onPress={() => enterCode(false)} />
-        <Button label="Back" variant="ghost" onPress={() => router.back()} />
+        <Button label="Back" variant="ghost" onPress={() => (router.canGoBack() ? router.back() : router.replace('/welcome'))} />
       </Screen>
     </KeyboardAvoidingView>
   );

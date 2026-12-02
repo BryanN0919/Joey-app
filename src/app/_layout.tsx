@@ -67,9 +67,7 @@ function AppStack() {
           <Stack.Screen name="log/diaper" options={sheet} />
         </Stack.Protected>
         <Stack.Protected guard={stage === 'welcome'}>
-          <Stack.Screen name="welcome" />
-          <Stack.Screen name="sign-in" />
-          <Stack.Screen name="sign-in-code" />
+          <Stack.Screen name="(auth)" />
         </Stack.Protected>
         <Stack.Protected guard={stage === 'setup'}>
           <Stack.Screen name="setup" />
