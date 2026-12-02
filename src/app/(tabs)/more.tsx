@@ -5,6 +5,7 @@ import Constants from 'expo-constants';
 import { TimeField } from '@/components/TimeField';
 import { Button, Card, Row, Screen, SectionLabel, Segmented, T, ToggleRow } from '@/components/ui';
 import { useApp, useBaby, useMe } from '@/data/AppState';
+import { useAuth } from '@/data/auth/AuthProvider';
 import { deleteAllData, renameMe, saveBaby, setSetting } from '@/data/repo';
 import { parseISODate, toISODate } from '@/lib/time';
 import { useTheme } from '@/theme/theme';
@@ -16,6 +17,7 @@ export default function More() {
   const baby = useBaby();
   const { settings } = useApp();
   const myName = useMe().name;
+  const { account, signOut } = useAuth();
   const { c } = useTheme();
   const [babyName, setBabyName] = useState(baby.name);
   const [me, setMe] = useState(myName);
@@ -53,6 +55,21 @@ export default function More() {
           <T size={15}>Your name</T>
           <TextInput value={me} onChangeText={setMe} onEndEditing={() => renameMe(db, me.trim() || 'You')} accessibilityLabel="Your name" style={input} />
         </Row>
+      </Card>
+
+      <SectionLabel>Account</SectionLabel>
+      <Card style={{ gap: 10 }}>
+        <T size={15}>{account?.email ?? 'Signed in'}</T>
+        <Button
+          label="Sign out"
+          variant="outline"
+          onPress={() =>
+            Alert.alert('Sign out?', "This phone's entries stay here. Sign in again with the same account to see them.", [
+              { text: 'Cancel', style: 'cancel' },
+              { text: 'Sign out', onPress: signOut },
+            ])
+          }
+        />
       </Card>
 
       <SectionLabel>Preferences</SectionLabel>
@@ -97,7 +114,7 @@ export default function More() {
                       text: 'Delete everything',
                       style: 'destructive',
                       onPress: async () => {
-                        await deleteAllData(db); // the tabs layout goes to setup once the baby is gone
+                        await deleteAllData(db); // the root layout shows setup once the baby is gone
                       },
                     },
                   ]),

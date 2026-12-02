@@ -5,8 +5,8 @@ import { addEntry, clearTimer, deleteEntry, ensureFamily, getBaby, saveBaby, sav
 import type { ActiveTimer, BreastData, SleepData } from './types';
 
 /** First-run setup. Saving again updates the same baby instead of adding a second one. */
-export async function setUpBaby(db: SQLiteDatabase, myName: string, baby: { name: string; birthDate: string }) {
-  await ensureFamily(db, myName);
+export async function setUpBaby(db: SQLiteDatabase, myName: string, accountId: string | null, baby: { name: string; birthDate: string }) {
+  await ensureFamily(db, myName, accountId);
   const existing = await getBaby(db);
   await saveBaby(db, { id: existing?.id, ...baby });
 }

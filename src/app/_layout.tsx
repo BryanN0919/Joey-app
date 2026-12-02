@@ -6,7 +6,9 @@ import { SQLiteProvider } from 'expo-sqlite';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold, useFonts } from '@expo-google-fonts/nunito';
 import { AppStateProvider, useApp } from '@/data/AppState';
+import { AuthProvider, useAuth } from '@/data/auth/AuthProvider';
 import { DATABASE_NAME, migrateDbIfNeeded } from '@/data/db';
+import { stageFor } from '@/lib/stage';
 import { ToastProvider } from '@/components/Toast';
 import { ThemeProvider, useTheme } from '@/theme/theme';
 
@@ -19,19 +21,24 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrateDbIfNeeded}>
-        <AppStateProvider>
-          <Themed />
-        </AppStateProvider>
+        <AuthProvider>
+          <AppStateProvider>
+            <Themed />
+          </AppStateProvider>
+        </AuthProvider>
       </SQLiteProvider>
     </SafeAreaProvider>
   );
 }
 
 function Themed() {
-  const { settings, ready } = useApp();
+  const { settings, ready: dataReady } = useApp();
+  const { account } = useAuth();
+  const ready = dataReady && account !== undefined;
   useEffect(() => {
     if (ready) SplashScreen.hideAsync().catch(() => {});
   }, [ready]);
+  if (!ready) return null; // the splash screen is still up
   return (
     <ThemeProvider night={settings.nightMode}>
       <ToastProvider>
@@ -43,18 +50,36 @@ function Themed() {
 
 function AppStack() {
   const { c, night } = useTheme();
+  const { baby, me } = useApp();
+  const { account } = useAuth();
+  const stage = stageFor({ accountId: account?.id ?? null, hasBaby: !!baby, ownerId: me?.accountId ?? null });
   const sheet = { presentation: 'modal' as const, contentStyle: { backgroundColor: c.ground } };
   return (
     <>
       <StatusBar style={night ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.ground } }}>
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="setup" options={{ gestureEnabled: false }} />
-        <Stack.Screen name="quick-add" options={sheet} />
-        <Stack.Screen name="log/sleep" options={sheet} />
-        <Stack.Screen name="log/breast" options={sheet} />
-        <Stack.Screen name="log/bottle" options={sheet} />
-        <Stack.Screen name="log/diaper" options={sheet} />
+        <Stack.Protected guard={stage === 'home'}>
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="quick-add" options={sheet} />
+          <Stack.Screen name="log/sleep" options={sheet} />
+          <Stack.Screen name="log/breast" options={sheet} />
+          <Stack.Screen name="log/bottle" options={sheet} />
+          <Stack.Screen name="log/diaper" options={sheet} />
+        </Stack.Protected>
+        <Stack.Protected guard={stage === 'welcome'}>
+          <Stack.Screen name="welcome" />
+          <Stack.Screen name="sign-in" />
+          <Stack.Screen name="sign-in-code" />
+        </Stack.Protected>
+        <Stack.Protected guard={stage === 'setup'}>
+          <Stack.Screen name="setup" />
+        </Stack.Protected>
+        <Stack.Protected guard={stage === 'claim'}>
+          <Stack.Screen name="claim" />
+        </Stack.Protected>
+        <Stack.Protected guard={stage === 'other-account'}>
+          <Stack.Screen name="other-account" />
+        </Stack.Protected>
       </Stack>
     </>
   );

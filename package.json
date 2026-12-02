@@ -5,6 +5,7 @@
   "dependencies": {
     "@expo-google-fonts/nunito": "^0.4.2",
     "@react-native-community/datetimepicker": "9.2.1",
+    "@supabase/supabase-js": "^2.120.0",
     "expo": "~58.1.0",
     "expo-constants": "~58.0.16",
     "expo-crypto": "~58.0.9",
@@ -38,7 +39,8 @@
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
     "lint": "expo lint",
-    "test:rls": "node --env-file=.env.local scripts/test-rls.mjs"
+    "test:rls": "node --env-file=.env.local scripts/test-rls.mjs",
+    "dev:code": "node --env-file=.env.local scripts/dev-code.mjs"
   },
   "private": true,
   "overrides": {

@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, TextInput, View } from 'react-native';
-import { Redirect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { Button, Card, Screen, SectionLabel, T } from '@/components/ui';
 import { TimeField } from '@/components/TimeField';
-import { useApp } from '@/data/AppState';
+import { useAuth } from '@/data/auth/AuthProvider';
 import { setUpBaby } from '@/data/actions';
 import { toISODate } from '@/lib/time';
 import { useTheme } from '@/theme/theme';
@@ -12,11 +11,11 @@ import { fonts, radius } from '@/theme/tokens';
 
 /**
  * S-ONB-04 (short version for step 1): baby's name and birth date, plus your name.
- * The full onboarding flow (sign in, invites, notifications) arrives with accounts in step 2.
+ * Comes after sign-in. Invites and notifications join the flow later.
  */
 export default function Setup() {
   const db = useSQLiteContext();
-  const { baby } = useApp();
+  const { account } = useAuth();
   const { c } = useTheme();
   const [name, setName] = useState('');
   const [me, setMe] = useState('');
@@ -38,7 +37,7 @@ export default function Setup() {
   const save = async () => {
     setSaving(true);
     try {
-      await setUpBaby(db, me.trim() || 'You', { name: name.trim(), birthDate: toISODate(new Date(birth)) });
+      await setUpBaby(db, me.trim() || 'You', account?.id ?? null, { name: name.trim(), birthDate: toISODate(new Date(birth)) });
     } catch (err) {
       console.warn('[joey] setup failed', err);
       setSaving(false);
@@ -46,9 +45,7 @@ export default function Setup() {
     }
   };
 
-  // Leave only once the saved baby has loaded. Navigating straight after the save let Home see
-  // "no baby yet" and send people back here to fill it in twice.
-  if (baby) return <Redirect href="/" />;
+  // No navigation here: the root layout shows Home once the saved baby has loaded.
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -78,7 +75,7 @@ export default function Setup() {
 
         <Button label={saving ? 'Saving…' : 'Continue'} big disabled={!name.trim() || saving} onPress={save} style={{ marginTop: 8 }} />
         <T size={12} muted style={{ textAlign: 'center' }}>
-          Everything is saved on this phone for now. Sharing with caregivers comes next.
+          Saved on this phone and works offline. Sharing with caregivers comes next.
         </T>
       </Screen>
     </KeyboardAvoidingView>

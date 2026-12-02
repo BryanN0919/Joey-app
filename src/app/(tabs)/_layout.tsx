@@ -1,22 +1,17 @@
 import { Pressable, View } from 'react-native';
-import { Redirect, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/components/Icon';
 import { TimerPill } from '@/components/TimerPill';
-import { useApp } from '@/data/AppState';
 import { useTheme } from '@/theme/theme';
 import { fonts } from '@/theme/tokens';
 
 const TAB_BAR_HEIGHT = 64;
 
 export default function TabsLayout() {
-  const { ready, baby } = useApp();
   const { c, night } = useTheme();
   const insets = useSafeAreaInsets();
-
-  if (!ready) return null;
-  if (!baby) return <Redirect href="/setup" />;
 
   const barHeight = TAB_BAR_HEIGHT + insets.bottom;
   return (

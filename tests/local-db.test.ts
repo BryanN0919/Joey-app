@@ -54,7 +54,7 @@ function fillV1(db: any) {
 async function fresh() {
   const db = open();
   await migrateDbIfNeeded(db);
-  const me = await repo.ensureFamily(db, 'Sam');
+  const me = await repo.ensureFamily(db, 'Sam', null);
   const babyId = await repo.saveBaby(db, { name: 'Mia', birthDate: '2026-08-01' });
   return { db, me, babyId };
 }
@@ -97,8 +97,8 @@ test('local db: upgrading before setup was finished, then setting up', async () 
   await migrateDbIfNeeded(db);
   assert.equal(await repo.getMe(db), null);
   assert.equal(await repo.getBaby(db), null);
-  await repo.ensureFamily(db, 'Sam');
-  await repo.ensureFamily(db, 'Alex'); // a retry reuses the family
+  await repo.ensureFamily(db, 'Sam', null);
+  await repo.ensureFamily(db, 'Alex', null); // a retry reuses the family
   await repo.saveBaby(db, { name: 'Mia', birthDate: '2026-08-01' });
   assert.equal((await repo.getMe(db))!.name, 'Alex');
   assert.equal(all(db, 'SELECT * FROM families').length, 1);
@@ -108,8 +108,8 @@ test('local db: upgrading before setup was finished, then setting up', async () 
 test('local db: saving setup twice keeps one baby with the latest details', async () => {
   const db = open();
   await migrateDbIfNeeded(db);
-  await setUpBaby(db, 'Sam', { name: 'Mia', birthDate: '2026-08-01' });
-  await setUpBaby(db, 'Alex', { name: 'Maya', birthDate: '2026-08-02' });
+  await setUpBaby(db, 'Sam', null, { name: 'Mia', birthDate: '2026-08-01' });
+  await setUpBaby(db, 'Alex', null, { name: 'Maya', birthDate: '2026-08-02' });
   assert.deepEqual(all(db, 'SELECT name, birth_date FROM babies'), [{ name: 'Maya', birth_date: '2026-08-02' }]);
   assert.equal((await repo.getMe(db))!.name, 'Alex');
 });
@@ -157,4 +157,21 @@ test('local db: undo delete makes a new entry; renaming yourself updates past en
   assert.equal(live.length, 1);
   assert.notEqual(live[0].id, id);
   assert.deepEqual([live[0].startTime, live[0].createdBy], [50, 'Alex']);
+});
+
+test('local db: claiming old data sets the owner once and never replaces it', async () => {
+  const db = openV1();
+  fillV1(db);
+  await migrateDbIfNeeded(db);
+  assert.equal((await repo.getMe(db))!.accountId, null);
+  await repo.claimFamily(db, 'account-1');
+  await repo.claimFamily(db, 'account-2');
+  assert.equal((await repo.getMe(db))!.accountId, 'account-1');
+});
+
+test('local db: setting up while signed in belongs to that account', async () => {
+  const db = open();
+  await migrateDbIfNeeded(db);
+  await setUpBaby(db, 'Sam', 'account-1', { name: 'Mia', birthDate: '2026-08-01' });
+  assert.equal((await repo.getMe(db))!.accountId, 'account-1');
 });

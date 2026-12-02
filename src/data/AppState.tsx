@@ -38,7 +38,7 @@ export function useApp(): AppState {
 }
 
 const NO_BABY: Baby = { id: '', familyId: '', name: '', birthDate: '' };
-const NO_ME: Me = { id: '', familyId: '', name: '', permission: 'view' };
+const NO_ME: Me = { id: '', familyId: '', accountId: null, name: '', permission: 'view' };
 
 /**
  * For screens shown after setup (a baby exists). Returns an empty placeholder for the

@@ -87,6 +87,8 @@ export type Permission = 'full' | 'log' | 'view';
 export type Me = {
   id: string;
   familyId: string;
+  /** Account this caregiver belongs to; null until data from before accounts is claimed. */
+  accountId: string | null;
   name: string;
   permission: Permission;
 };

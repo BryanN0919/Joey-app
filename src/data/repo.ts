@@ -71,13 +71,13 @@ export async function setSetting<K extends keyof Settings>(db: SQLiteDatabase, k
 
 export async function getMe(db: SQLiteDatabase): Promise<Me | null> {
   return db.getFirstAsync<Me>(
-    `SELECT c.id, c.family_id AS familyId, c.display_name AS name, c.permission
+    `SELECT c.id, c.family_id AS familyId, c.account_id AS accountId, c.display_name AS name, c.permission
      FROM sync_state s JOIN caregivers c ON c.id = s.caregiver_id WHERE s.active = 1`,
   );
 }
 
 /** Makes sure this phone has a family with "me" in it. The ids are reused when the family is uploaded. */
-export async function ensureFamily(db: SQLiteDatabase, myName: string): Promise<Me> {
+export async function ensureFamily(db: SQLiteDatabase, myName: string, accountId: string | null): Promise<Me> {
   const existing = await getMe(db);
   if (existing) {
     await renameMe(db, myName);
@@ -89,9 +89,10 @@ export async function ensureFamily(db: SQLiteDatabase, myName: string): Promise<
   await db.withTransactionAsync(async () => {
     await db.runAsync('INSERT INTO families (id, created_at, updated_at) VALUES (?, ?, ?)', familyId, now, now);
     await db.runAsync(
-      'INSERT INTO caregivers (id, family_id, display_name, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+      'INSERT INTO caregivers (id, family_id, account_id, display_name, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
       id,
       familyId,
+      accountId,
       myName,
       now,
       now,
@@ -99,7 +100,16 @@ export async function ensureFamily(db: SQLiteDatabase, myName: string): Promise<
     await db.runAsync('INSERT INTO sync_state (family_id, caregiver_id, active) VALUES (?, ?, 1)', familyId, id);
   });
   notifyChange('family');
-  return { id, familyId, name: myName, permission: 'full' };
+  return { id, familyId, accountId, name: myName, permission: 'full' };
+}
+
+/** The person said yes to adding this phone's existing data to their account. Never changes an existing owner. */
+export async function claimFamily(db: SQLiteDatabase, accountId: string) {
+  await db.runAsync(
+    'UPDATE caregivers SET account_id = ? WHERE account_id IS NULL AND id = (SELECT caregiver_id FROM sync_state WHERE active = 1)',
+    accountId,
+  );
+  notifyChange('family');
 }
 
 export async function renameMe(db: SQLiteDatabase, name: string) {
