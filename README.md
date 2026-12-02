@@ -1,12 +1,12 @@
 # Joey — baby tracker (iOS + Android)
 
-React Native + Expo (SDK 58), TypeScript, Expo Router. This is **build step 1** from the spec (§17):
+React Native + Expo (SDK 57), TypeScript, Expo Router. This is **build step 1** from the spec (§17):
 the app shell with real logging, saved on the phone. No accounts or cloud sync yet.
 
 ## Run it on your phone
 
 1. Install **Node.js LTS** from https://nodejs.org
-2. Install **Expo Go** on your phone (App Store / Google Play). It must support **SDK 58**.
+2. Install **Expo Go** on your phone (App Store / Google Play). It must support **SDK 57**.
 3. In this folder:
    ```bash
    npm install
