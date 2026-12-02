@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Alert, TextInput, View } from 'react-native';
+import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import Constants from 'expo-constants';
 import { TimeField } from '@/components/TimeField';
@@ -8,6 +9,7 @@ import { useApp, useBaby, useMe } from '@/data/AppState';
 import { useAuth } from '@/data/auth/AuthProvider';
 import { syncText, useSync } from '@/data/sync/SyncProvider';
 import { deleteAllData, renameMe, saveBaby, setSetting } from '@/data/repo';
+import { canManage } from '@/lib/permissions';
 import { parseISODate, toISODate } from '@/lib/time';
 import { useTheme } from '@/theme/theme';
 import { fonts } from '@/theme/tokens';
@@ -17,7 +19,10 @@ export default function More() {
   const db = useSQLiteContext();
   const baby = useBaby();
   const { settings } = useApp();
-  const myName = useMe().name;
+  const person = useMe();
+  const myName = person.name;
+  const manage = canManage(person);
+  const router = useRouter();
   const { account, signOut } = useAuth();
   const sync = useSync();
   const { c } = useTheme();
@@ -42,14 +47,27 @@ export default function More() {
           <T size={15}>Name</T>
           <TextInput
             value={babyName}
+            editable={manage}
             onChangeText={setBabyName}
             onEndEditing={() => babyName.trim() && saveBaby(db, { id: baby.id, name: babyName.trim(), birthDate: baby.birthDate })}
             accessibilityLabel="Baby's name"
             style={input}
           />
         </Row>
-        <TimeField label="Birth date" mode="date" value={birth} maximum={Date.now()} onChange={(t) => saveBaby(db, { id: baby.id, name: baby.name, birthDate: toISODate(new Date(t)) })} last />
+        {manage ? (
+          <TimeField label="Birth date" mode="date" value={birth} maximum={Date.now()} onChange={(t) => saveBaby(db, { id: baby.id, name: baby.name, birthDate: toISODate(new Date(t)) })} last />
+        ) : (
+          <Row style={{ minHeight: 52, justifyContent: 'space-between' }}>
+            <T size={15}>Birth date</T>
+            <T size={15} weight="800">
+              {new Date(birth).toLocaleDateString()}
+            </T>
+          </Row>
+        )}
       </Card>
+
+      <SectionLabel>Family</SectionLabel>
+      <Button label="Caregivers and invites" variant="outline" onPress={() => router.push('/family')} />
 
       <SectionLabel>You</SectionLabel>
       <Card style={{ paddingVertical: 2 }}>

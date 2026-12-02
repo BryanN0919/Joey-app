@@ -93,6 +93,18 @@ export type Me = {
   permission: Permission;
 };
 
+export type Caregiver = {
+  id: string;
+  name: string;
+  role: string;
+  permission: Permission;
+  /** When they last added an entry, or null. */
+  lastLoggedAt: number | null;
+};
+
+/** A family this phone holds, for switching between them. */
+export type FamilyLink = { familyId: string; babyName: string | null; active: boolean };
+
 export type Settings = {
   units: 'oz' | 'ml';
   use24h: boolean;

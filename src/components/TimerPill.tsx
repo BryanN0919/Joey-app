@@ -5,6 +5,7 @@ import * as Haptics from 'expo-haptics';
 import { useApp, useMe } from '@/data/AppState';
 import { stopSleep, undoStopSleep } from '@/data/actions';
 import { useNow } from '@/data/hooks';
+import { canLog } from '@/lib/permissions';
 import { elapsed, isRunning, runningSide } from '@/lib/timer';
 import { formatTimer } from '@/lib/time';
 import { useTheme } from '@/theme/theme';
@@ -15,7 +16,9 @@ import { T } from './ui';
 /** Floating pill above the tab bar while any timer exists (spec §1). */
 export function TimerPill({ bottom }: { bottom: number }) {
   const { timers } = useApp();
-  const { id: me } = useMe();
+  const person = useMe();
+  const me = person.id;
+  const mayLog = canLog(person);
   const { c, cat, night } = useTheme();
   const router = useRouter();
   const db = useSQLiteContext();
@@ -72,7 +75,8 @@ export function TimerPill({ bottom }: { bottom: number }) {
       >
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`${label}, ${formatTimer(elapsed(timer.segments, now))}. Open timer`}
+          accessibilityLabel={`${label}, ${formatTimer(elapsed(timer.segments, now))}.${mayLog ? ' Open timer' : ''}`}
+          disabled={!mayLog}
           onPress={() => router.push(timer.type === 'sleep' ? '/log/sleep' : '/log/breast')}
           style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56 }}
         >
@@ -88,24 +92,26 @@ export function TimerPill({ bottom }: { bottom: number }) {
             </T>
           </View>
         </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={timer.type === 'sleep' ? 'Stop sleep and save' : 'Finish feed'}
-          onPress={onStop}
-          style={({ pressed }) => ({
-            minHeight: 48,
-            paddingHorizontal: 18,
-            borderRadius: 16,
-            backgroundColor: night ? c.primary : k.icon,
-            alignItems: 'center',
-            justifyContent: 'center',
-            opacity: pressed ? 0.85 : 1,
-          })}
-        >
-          <T size={15} weight="800" color={night ? c.onPrimary : '#FFFFFF'}>
-            {timer.type === 'sleep' ? 'Stop' : 'Finish'}
-          </T>
-        </Pressable>
+        {mayLog ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={timer.type === 'sleep' ? 'Stop sleep and save' : 'Finish feed'}
+            onPress={onStop}
+            style={({ pressed }) => ({
+              minHeight: 48,
+              paddingHorizontal: 18,
+              borderRadius: 16,
+              backgroundColor: night ? c.primary : k.icon,
+              alignItems: 'center',
+              justifyContent: 'center',
+              opacity: pressed ? 0.85 : 1,
+            })}
+          >
+            <T size={15} weight="800" color={night ? c.onPrimary : '#FFFFFF'}>
+              {timer.type === 'sleep' ? 'Stop' : 'Finish'}
+            </T>
+          </Pressable>
+        ) : null}
       </View>
     </View>
   );

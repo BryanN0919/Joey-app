@@ -1,15 +1,16 @@
 import { useState } from 'react';
 import { Alert, Pressable, ScrollView, View } from 'react-native';
-import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { Icon } from '@/components/Icon';
 import { useToast } from '@/components/Toast';
 import { Card, IconButton, Row, Screen, T } from '@/components/ui';
 import { TimeField } from '@/components/TimeField';
-import { useApp, useBaby } from '@/data/AppState';
+import { useOpenEntry } from '@/components/useOpenEntry';
+import { useApp, useBaby, useMe } from '@/data/AppState';
 import { useLiveQuery, useNow } from '@/data/hooks';
 import { deleteEntry, entriesBetween, restoreEntry } from '@/data/repo';
 import type { AnyEntry, EntryType } from '@/data/types';
+import { canEdit, canLog } from '@/lib/permissions';
 import { describeEntry, formatAmount, summarizeDay } from '@/lib/summary';
 import { DAY, HOUR, addDays, dayLabel, formatClock, formatDuration, formatLongDate, startOfDay } from '@/lib/time';
 import { useTheme } from '@/theme/theme';
@@ -28,7 +29,6 @@ const FILTERS: { key: string; label: string; types: EntryType[] | null }[] = [
 /** S-TL-01 Timeline — Day View (list + 24h bars). */
 export default function Timeline() {
   const db = useSQLiteContext();
-  const router = useRouter();
   const toast = useToast();
   const baby = useBaby();
   const { settings } = useApp();
@@ -45,7 +45,8 @@ export default function Timeline() {
   const shown = f.types ? entries.filter((e) => f.types!.includes(e.type)) : entries;
   const sum = summarizeDay(entries, day, day + DAY, now, settings.units);
 
-  const open = (e: AnyEntry) => router.push({ pathname: `/log/${e.type}`, params: { id: e.id } });
+  const me = useMe();
+  const open = useOpenEntry();
   const remove = async (e: AnyEntry) => {
     await deleteEntry(db, e.id);
     toast({ text: `${describeEntry(e, settings.units).title} deleted`, actionLabel: 'Undo', onAction: () => restoreEntry(db, e.id) });
@@ -142,7 +143,7 @@ export default function Timeline() {
             {f.types && f.types.length === 0 ? `${f.label} logging is coming soon` : 'Nothing logged'}
           </T>
           <T size={14} muted style={{ textAlign: 'center' }}>
-            {day === today ? 'Use the + button to add your first entry today.' : 'Nothing was logged on this day.'}
+            {day === today && canLog(me) ? 'Use the + button to add your first entry today.' : 'Nothing was logged on this day.'}
           </T>
         </Card>
       ) : view === 'list' ? (
@@ -154,9 +155,9 @@ export default function Timeline() {
               <Pressable
                 key={e.id}
                 accessibilityRole="button"
-                accessibilityLabel={`${formatClock(e.startTime, settings.use24h)}, ${d.title}. ${d.detail}. Logged by ${e.createdBy}. Tap to edit, long-press for more`}
+                accessibilityLabel={`${formatClock(e.startTime, settings.use24h)}, ${d.title}. ${d.detail}. Logged by ${e.createdBy}.${canEdit(me, e.createdById) ? ' Tap to edit, long-press for more' : ' Tap for details'}`}
                 onPress={() => open(e)}
-                onLongPress={() => menu(e)}
+                onLongPress={() => (canEdit(me, e.createdById) ? menu(e) : open(e))}
                 style={({ pressed }) => ({
                   flexDirection: 'row',
                   alignItems: 'center',
@@ -196,7 +197,7 @@ export default function Timeline() {
             );
           })}
           <T size={12} muted style={{ textAlign: 'center' }}>
-            Tap an entry to edit · long-press to delete
+            {me.permission === 'view' ? 'Tap an entry for details' : 'Tap an entry to edit · long-press to delete'}
           </T>
         </View>
       ) : (

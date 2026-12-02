@@ -18,7 +18,8 @@ type Sync = {
   checked: boolean;
   waiting: number;
   refused: number;
-  syncNow: () => void;
+  /** Resolves after a full round that started after this call. Failures show up in `status`. */
+  syncNow: () => Promise<void>;
 };
 
 const Ctx = createContext<Sync | null>(null);
@@ -39,11 +40,11 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   const counts = useLiveQuery(pendingCounts, ['entries', 'timers', 'babies', 'family'], [status]);
 
   const target = useRef<string | null>(null);
-  const running = useRef(false);
+  const inFlight = useRef<Promise<void> | null>(null);
   const again = useRef(false);
   const failures = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const runRef = useRef<() => void>(() => {});
+  const runRef = useRef<() => Promise<void>>(async () => {});
 
   const schedule = useCallback((ms: number) => {
     if (timer.current) clearTimeout(timer.current);
@@ -53,11 +54,6 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   const run = useCallback(async () => {
     const id = target.current;
     if (!id) return;
-    if (running.current) {
-      again.current = true;
-      return;
-    }
-    running.current = true;
     again.current = false;
     if (timer.current) clearTimeout(timer.current);
     setStatus('syncing');
@@ -77,13 +73,22 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       setStatus(offline ? 'offline' : 'error');
       schedule(retryDelay(failures.current));
     } finally {
-      running.current = false;
       if (again.current) schedule(0);
     }
   }, [db, schedule]);
 
   useEffect(() => {
-    runRef.current = run;
+    // One round at a time; a request during a round queues another.
+    runRef.current = () => {
+      if (inFlight.current) {
+        again.current = true;
+        return inFlight.current;
+      }
+      inFlight.current = run().finally(() => {
+        inFlight.current = null;
+      });
+      return inFlight.current;
+    };
   }, [run]);
 
   useEffect(() => {
@@ -139,7 +144,10 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       checked: !!accountId && checkedFor === accountId,
       waiting: counts?.waiting ?? 0,
       refused: counts?.refused ?? 0,
-      syncNow: () => runRef.current(),
+      syncNow: async () => {
+        if (inFlight.current) await inFlight.current;
+        await runRef.current();
+      },
     }),
     [status, accountId, checkedFor, counts],
   );

@@ -1,7 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { randomUUID } from 'expo-crypto';
 import { notifyChange } from './events';
-import type { ActiveTimer, AnyEntry, Baby, EntryDataMap, EntryType, Me, Segment, Settings, TimerType } from './types';
+import type { ActiveTimer, AnyEntry, Baby, Caregiver, EntryDataMap, EntryType, FamilyLink, Me, Segment, Settings, TimerType } from './types';
 
 // ---------- rows ----------
 
@@ -120,6 +120,38 @@ export async function renameMe(db: SQLiteDatabase, name: string) {
   );
   notifyChange('family');
   notifyChange('entries'); // entries show the author's name
+}
+
+export async function getCaregivers(db: SQLiteDatabase, familyId: string): Promise<Caregiver[]> {
+  return db.getAllAsync<Caregiver>(
+    `SELECT c.id, c.display_name AS name, c.role, c.permission,
+       (SELECT MAX(e.created_at) FROM entries e WHERE e.created_by = c.id AND e.deleted_at IS NULL) AS lastLoggedAt
+     FROM caregivers c WHERE c.family_id = ? AND c.deleted_at IS NULL ORDER BY c.created_at`,
+    familyId,
+  );
+}
+
+export async function getFamilies(db: SQLiteDatabase): Promise<FamilyLink[]> {
+  const rows = await db.getAllAsync<{ familyId: string; babyName: string | null; active: number }>(
+    `SELECT s.family_id AS familyId, s.active,
+       (SELECT b.name FROM babies b WHERE b.family_id = s.family_id AND b.deleted_at IS NULL ORDER BY b.created_at LIMIT 1) AS babyName
+     FROM sync_state s ORDER BY s.rowid`,
+  );
+  return rows.map((r) => ({ ...r, active: r.active === 1 }));
+}
+
+/** Shows another family on this phone. Returns false if it (or its baby) hasn't been downloaded yet. */
+export async function switchFamily(db: SQLiteDatabase, familyId: string): Promise<boolean> {
+  const target = (await getFamilies(db)).find((f) => f.familyId === familyId);
+  if (!target?.babyName) return false;
+  if (!target.active) {
+    await db.withTransactionAsync(async () => {
+      await db.runAsync('UPDATE sync_state SET active = 0 WHERE active = 1');
+      await db.runAsync('UPDATE sync_state SET active = 1 WHERE family_id = ?', familyId);
+    });
+  }
+  for (const t of ['family', 'babies', 'timers', 'entries'] as const) notifyChange(t);
+  return true;
 }
 
 // ---------- babies ----------

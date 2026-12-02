@@ -1,10 +1,11 @@
 import { Alert, Pressable, View } from 'react-native';
-import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import * as Haptics from 'expo-haptics';
 import { Icon } from '@/components/Icon';
 import { useToast } from '@/components/Toast';
 import { Button, Card, Row, Screen, T } from '@/components/ui';
+import { useOpenEntry } from '@/components/useOpenEntry';
+import { canLog } from '@/lib/permissions';
 import { useApp, useBaby, useMe } from '@/data/AppState';
 import { startSleep, stopSleep, undoStopSleep } from '@/data/actions';
 import { useLiveQuery, useNow } from '@/data/hooks';
@@ -18,7 +19,6 @@ import { useTheme } from '@/theme/theme';
 /** S-SLEEP-01 Sleep Home (age-based version; personalized predictions are Premium, later). */
 export default function SleepHome() {
   const db = useSQLiteContext();
-  const router = useRouter();
   const toast = useToast();
   const baby = useBaby();
   const { settings, timer } = useApp();
@@ -26,7 +26,9 @@ export default function SleepHome() {
   const k = cat('sleep');
   const now = useNow(1000);
   const day = startOfDay(now);
-  const { id: me } = useMe();
+  const person = useMe();
+  const me = person.id;
+  const openEntry = useOpenEntry();
   const sleepTimer = timer('sleep');
   const fmt = (t: number) => formatClock(t, settings.use24h);
 
@@ -135,7 +137,7 @@ export default function SleepHome() {
             {sleepTimer ? formatDuration(elapsed(sleepTimer.segments, now)) : lastWake ? formatDuration(now - lastWake) : '—'}
           </T>
         </View>
-        <Button label={sleepTimer ? 'Stop' : 'Start sleep'} icon={sleepTimer ? 'stop' : 'play'} big color={k.icon} textColor={night ? '#0E0A08' : '#FFFFFF'} onPress={onSleep} />
+        {canLog(person) ? <Button label={sleepTimer ? 'Stop' : 'Start sleep'} icon={sleepTimer ? 'stop' : 'play'} big color={k.icon} textColor={night ? '#0E0A08' : '#FFFFFF'} onPress={onSleep} /> : null}
       </Row>
 
       <Card style={{ paddingVertical: 10 }}>
@@ -148,7 +150,7 @@ export default function SleepHome() {
           </T>
         ) : null}
         {todays.map((e, i) => (
-          <SchedRow key={e.id} label={`Nap ${i + 1}`} note={e.endTime ? formatDuration(e.endTime - e.startTime) : 'in progress'} time={`${fmt(e.startTime)} – ${e.endTime ? fmt(e.endTime) : 'now'}`} state="done" onPress={() => router.push({ pathname: '/log/sleep', params: { id: e.id } })} />
+          <SchedRow key={e.id} label={`Nap ${i + 1}`} note={e.endTime ? formatDuration(e.endTime - e.startTime) : 'in progress'} time={`${fmt(e.startTime)} – ${e.endTime ? fmt(e.endTime) : 'now'}`} state="done" onPress={() => openEntry(e)} />
         ))}
         {plan.map((p, i) => (
           <SchedRow

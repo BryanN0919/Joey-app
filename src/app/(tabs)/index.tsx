@@ -9,9 +9,11 @@ import { Button, Card, IconButton, Row, Screen, T } from '@/components/ui';
 import { useApp, useBaby, useMe } from '@/data/AppState';
 import { startSleep, stopSleep, undoStopSleep } from '@/data/actions';
 import { useLiveQuery, useNow } from '@/data/hooks';
+import { usePendingInvite } from '@/data/pendingInvite';
 import { syncText, useSync } from '@/data/sync/SyncProvider';
 import { addEntry, deleteEntry, entriesBetween, lastEntryOfTypes, setSetting } from '@/data/repo';
 import type { AnyEntry } from '@/data/types';
+import { canLog } from '@/lib/permissions';
 import { nextNapWindow } from '@/lib/sleep';
 import { describeEntry, formatAmount, summarizeDay } from '@/lib/summary';
 import { DAY, formatAge, formatAgo, formatClock, formatDuration, formatShortDate, startOfDay } from '@/lib/time';
@@ -29,7 +31,10 @@ export default function Home() {
   const { c, cat, night } = useTheme();
   const now = useNow(1000);
   const dayStart = startOfDay(now);
-  const { id: me } = useMe();
+  const person = useMe();
+  const me = person.id;
+  const mayLog = canLog(person);
+  usePendingInvite();
   const syncNote = syncText(useSync());
 
   const today = useLiveQuery((d) => entriesBetween(d, baby.id, dayStart, dayStart + DAY), ['entries'], [baby.id, dayStart]) ?? [];
@@ -94,7 +99,7 @@ export default function Home() {
       </Row>
 
       {/* Sleep hero */}
-      <Pressable accessibilityRole="button" accessibilityLabel="Open sleep log" onPress={() => router.push('/log/sleep')}>
+      <Pressable accessibilityRole="button" accessibilityLabel={mayLog ? 'Open sleep log' : 'Open sleep'} onPress={() => (mayLog ? router.push('/log/sleep') : router.navigate('/sleep'))}>
         <View style={{ backgroundColor: s.tile, borderRadius: 26, padding: 18, paddingLeft: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, overflow: 'hidden' }}>
           <View style={{ position: 'absolute', right: -28, top: -30, opacity: 0.16 }}>
             <Icon name="sleep" size={150} color={s.icon} strokeWidth={1} />
@@ -113,7 +118,7 @@ export default function Home() {
               {asleep ? `Started ${formatClock(sleepTimer.segments[0].start, settings.use24h)}` : lastWake ? `Woke ${formatClock(lastWake, settings.use24h)} · by ${lastSleep?.updatedBy}` : 'No sleep logged yet'}
             </T>
           </View>
-          <Button label={asleep ? 'Stop' : 'Start sleep'} icon={asleep ? 'stop' : 'play'} big color={s.icon} textColor={night ? '#0E0A08' : '#FFFFFF'} onPress={onSleepButton} />
+          {mayLog ? <Button label={asleep ? 'Stop' : 'Start sleep'} icon={asleep ? 'stop' : 'play'} big color={s.icon} textColor={night ? '#0E0A08' : '#FFFFFF'} onPress={onSleepButton} /> : null}
         </View>
       </Pressable>
 
@@ -126,7 +131,7 @@ export default function Home() {
           value={breastTimer ? formatDuration(elapsed(breastTimer.segments, now)) : lastFeed ? formatAgo(lastFeed.endTime ?? lastFeed.startTime, now) : '—'}
           detail={breastTimer ? `${runningSide(breastTimer.segments) === 'right' ? 'Right' : 'Left'} side` : lastFeed ? shortFeed(lastFeed, settings.units) : 'No feeds yet'}
           chip={!breastTimer && nextSide ? `Next side: ${nextSide}` : undefined}
-          onPress={() => router.push(lastFeed?.type === 'bottle' && !breastTimer ? '/log/bottle' : '/log/breast')}
+          onPress={() => !mayLog ? router.navigate('/timeline') : router.push(lastFeed?.type === 'bottle' && !breastTimer ? '/log/bottle' : '/log/breast')}
         />
         <SinceCard
           k="diaper"
@@ -134,11 +139,11 @@ export default function Home() {
           label="Last diaper"
           value={lastDiaper ? formatAgo(lastDiaper.startTime, now) : '—'}
           detail={lastDiaper ? `${describeEntry(lastDiaper, settings.units).title.replace(' diaper', '')} · by ${lastDiaper.createdBy}` : 'None yet'}
-          onPress={() => router.push('/log/diaper')}
+          onPress={() => (mayLog ? router.push('/log/diaper') : router.navigate('/timeline'))}
         />
       </View>
 
-      {firstDay ? (
+      {firstDay && mayLog ? (
         <Card>
           <T size={17} weight="800">
             Log your first feed
@@ -202,17 +207,21 @@ export default function Home() {
       </Pressable>
 
       {/* Quick log */}
-      <T size={16} weight="800">
-        Quick log
-      </T>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        <QuickTile k="sleep" label="Sleep" onPress={() => router.push('/log/sleep')} />
-        <QuickTile k="breast" label="Breast" onPress={() => router.push('/log/breast')} />
-        <QuickTile k="bottle" label="Bottle" onPress={() => router.push('/log/bottle')} />
-        <QuickTile k="diaper" label="Diaper" onPress={() => router.push('/log/diaper')} />
-        <QuickTile k="diaper" label="Wet · 1 tap" onPress={logWet} />
-        <QuickTile label="More…" icon="plus" onPress={() => router.push('/quick-add')} />
-      </View>
+      {mayLog ? (
+        <>
+          <T size={16} weight="800">
+            Quick log
+          </T>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+            <QuickTile k="sleep" label="Sleep" onPress={() => router.push('/log/sleep')} />
+            <QuickTile k="breast" label="Breast" onPress={() => router.push('/log/breast')} />
+            <QuickTile k="bottle" label="Bottle" onPress={() => router.push('/log/bottle')} />
+            <QuickTile k="diaper" label="Diaper" onPress={() => router.push('/log/diaper')} />
+            <QuickTile k="diaper" label="Wet · 1 tap" onPress={logWet} />
+            <QuickTile label="More…" icon="plus" onPress={() => router.push('/quick-add')} />
+          </View>
+        </>
+      ) : null}
     </Screen>
   );
 }

@@ -3,9 +3,10 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/components/Icon';
 import { Button, Row, Screen, T } from '@/components/ui';
+import { setPendingInvite } from '@/data/pendingInvite';
 import { useTheme } from '@/theme/theme';
 
-/** S-ONB-02 (one screen for now; the carousel comes later). "I have an invite" arrives with invites in M5. */
+/** S-ONB-02 (one screen for now; the carousel comes later). */
 export default function Welcome() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -31,6 +32,14 @@ export default function Welcome() {
         </T>
       </View>
       <Button label="Get started" big onPress={() => router.push('/sign-in')} />
+      <Button
+        label="I have an invite"
+        variant="ghost"
+        onPress={() => {
+          setPendingInvite(''); // asked for after signing in
+          router.push('/sign-in');
+        }}
+      />
     </Screen>
   );
 }

@@ -1,22 +1,26 @@
 import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, TextInput, View } from 'react-native';
+import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { Button, Card, Screen, SectionLabel, T } from '@/components/ui';
 import { TimeField } from '@/components/TimeField';
 import { useAuth } from '@/data/auth/AuthProvider';
 import { setUpBaby } from '@/data/actions';
+import { usePendingInvite } from '@/data/pendingInvite';
 import { toISODate } from '@/lib/time';
 import { useTheme } from '@/theme/theme';
 import { fonts, radius } from '@/theme/tokens';
 
 /**
  * S-ONB-04 (short version for step 1): baby's name and birth date, plus your name.
- * Comes after sign-in. Invites and notifications join the flow later.
+ * Comes after sign-in. Notifications join the flow later.
  */
 export default function Setup() {
   const db = useSQLiteContext();
   const { account } = useAuth();
   const { c } = useTheme();
+  const router = useRouter();
+  usePendingInvite();
   const [name, setName] = useState('');
   const [me, setMe] = useState('');
   const [birth, setBirth] = useState(() => Date.now());
@@ -74,8 +78,9 @@ export default function Setup() {
         </View>
 
         <Button label={saving ? 'Saving…' : 'Continue'} big disabled={!name.trim() || saving} onPress={save} style={{ marginTop: 8 }} />
+        <Button label="I have an invite" variant="ghost" disabled={saving} onPress={() => router.push('/join')} />
         <T size={12} muted style={{ textAlign: 'center' }}>
-          Saved on this phone and works offline. Sharing with caregivers comes next.
+          Saved on this phone and works offline. Invite caregivers any time in More.
         </T>
       </Screen>
     </KeyboardAvoidingView>

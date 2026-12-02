@@ -4,6 +4,8 @@ import { Tabs } from 'expo-router/js-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/components/Icon';
 import { TimerPill } from '@/components/TimerPill';
+import { useMe } from '@/data/AppState';
+import { canLog } from '@/lib/permissions';
 import { useTheme } from '@/theme/theme';
 import { fonts } from '@/theme/tokens';
 
@@ -41,6 +43,8 @@ export default function TabsLayout() {
 function AddButton() {
   const router = useRouter();
   const { c, night } = useTheme();
+  const me = useMe();
+  if (!canLog(me)) return <View style={{ flex: 1 }} />;
   return (
     <View style={{ flex: 1, alignItems: 'center' }}>
       <Pressable

@@ -217,3 +217,29 @@ test('merge helpers', () => {
   assert.ok(timerWins({ id: 'a', segments: [{ start: 1 }] }, { id: 'b', segments: [{ start: 1 }] }));
   assert.deepEqual([1, 2, 3, 20].map(retryDelay), [5000, 10_000, 20_000, 300_000]);
 });
+
+test('family: joining a second family keeps both apart, and leaving it returns to the first', async () => {
+  const { a, familyId } = await family();
+  const c = await phone(await newUser());
+  await setUpBaby(c.db, 'Cam', c.user, { name: 'Leo', birthDate: '2026-07-01' });
+  await c.sync();
+  const own = (await c.me()).familyId;
+  const [inv] = await asUser(server, a.user, 'select * from public.create_invite($1, $2)', [familyId, 'log']);
+  await asUser(server, c.user, 'select public.accept_invite($1, $2, $3)', [inv.code, uuid(), 'Cam']);
+  assert.equal(await repo.switchFamily(c.db, familyId), false); // not downloaded yet
+  await c.sync();
+  assert.equal((await repo.getBaby(c.db))!.name, 'Leo'); // still showing their own
+  assert.equal(await repo.switchFamily(c.db, familyId), true);
+  assert.equal((await repo.getBaby(c.db))!.name, 'Mia');
+  assert.equal((await c.me()).permission, 'log');
+  assert.deepEqual((await repo.getCaregivers(c.db, familyId)).map((g) => g.name), ['Mom', 'Dad', 'Cam']);
+  assert.deepEqual((await repo.getCaregivers(c.db, own)).map((g) => g.name), ['Cam']);
+
+  await asUser(server, a.user, 'select public.set_caregiver_permission($1, $2)', [(await c.me()).id, 'view']);
+  await c.sync();
+  assert.equal((await c.me()).permission, 'view');
+  await asUser(server, c.user, 'select public.remove_caregiver($1)', [(await c.me()).id]);
+  await c.sync();
+  assert.equal((await repo.getBaby(c.db))!.name, 'Leo');
+  assert.equal((await repo.getFamilies(c.db)).length, 1);
+});

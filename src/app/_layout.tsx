@@ -9,6 +9,7 @@ import { AppStateProvider, useApp } from '@/data/AppState';
 import { AuthProvider, useAuth } from '@/data/auth/AuthProvider';
 import { DATABASE_NAME, migrateDbIfNeeded } from '@/data/db';
 import { SyncProvider, useSync } from '@/data/sync/SyncProvider';
+import { canLog } from '@/lib/permissions';
 import { stageFor } from '@/lib/stage';
 import { ToastProvider } from '@/components/Toast';
 import { ThemeProvider, useTheme } from '@/theme/theme';
@@ -64,6 +65,11 @@ function AppStack() {
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.ground } }}>
         <Stack.Protected guard={stage === 'home'}>
           <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="family/index" />
+          <Stack.Screen name="family/invite" />
+          <Stack.Screen name="family/[id]" />
+        </Stack.Protected>
+        <Stack.Protected guard={stage === 'home' && !!me && canLog(me)}>
           <Stack.Screen name="quick-add" options={sheet} />
           <Stack.Screen name="log/sleep" options={sheet} />
           <Stack.Screen name="log/breast" options={sheet} />
@@ -84,6 +90,10 @@ function AppStack() {
         </Stack.Protected>
         <Stack.Protected guard={stage === 'other-account'}>
           <Stack.Screen name="other-account" />
+        </Stack.Protected>
+        {/* Last, so it's never the screen the router falls back to. */}
+        <Stack.Protected guard={stage === 'home' || stage === 'setup'}>
+          <Stack.Screen name="join" />
         </Stack.Protected>
       </Stack>
     </>
