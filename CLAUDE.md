@@ -13,8 +13,9 @@ it in the repo root next to this file. Screen IDs from the spec (S-HOME-01, S-LO
 - **Build step 1 is done** (this code): local-only app shell. Setup, Home, Quick Add, Sleep/Breast/Bottle/Diaper
   log sheets (timer, manual, edit, delete), Timeline (list + 24h view), Sleep tab (age-based nap window),
   More (profile, units, 24h, Night Mode, delete all). Data is in on-device SQLite.
-- **Expo SDK 57** on purpose: the App Store / Play Store Expo Go doesn't support SDK 58 yet.
-  Upgrade to 58 once it does. Expo Go requires being logged in (`npx expo login` + the app).
+- **Expo SDK 58**: the App Store / Play Store Expo Go is 58.0.5 (checked 2026-12-02). Expo Go runs one SDK at a
+  time, so check the store version before changing SDK. Expo Go requires being logged in (`npx expo login` + the app).
+  `overrides` in `package.json` pins reanimated/worklets to the SDK's versions; update them with the SDK.
 - Git: GitHub repo `BryanN0919/Joey-app`, working branch `updated-1`.
   On Windows the repo lives on D: and needed `git config --global --add safe.directory`.
 

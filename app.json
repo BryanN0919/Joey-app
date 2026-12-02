@@ -25,10 +25,7 @@
     "plugins": [
       "expo-router",
       "expo-sqlite",
-      "expo-font",
-      "@react-native-community/datetimepicker",
-      "expo-splash-screen",
-      "expo-status-bar"
+      "expo-font"
     ],
     "experiments": {
       "typedRoutes": false
