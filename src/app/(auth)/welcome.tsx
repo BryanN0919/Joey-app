@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/components/Icon';
 import { Button, Row, Screen, T } from '@/components/ui';
-import { setPendingInvite } from '@/data/pendingInvite';
+import { cancelInvitePrompt, setPendingInvite } from '@/data/pendingInvite';
 import { useTheme } from '@/theme/theme';
 
 /** S-ONB-02 (one screen for now; the carousel comes later). */
@@ -31,7 +31,14 @@ export default function Welcome() {
           Calm enough for 3 a.m., and it works offline.
         </T>
       </View>
-      <Button label="Get started" big onPress={() => router.push('/sign-in')} />
+      <Button
+        label="Get started"
+        big
+        onPress={() => {
+          cancelInvitePrompt();
+          router.push('/sign-in');
+        }}
+      />
       <Button
         label="I have an invite"
         variant="ghost"

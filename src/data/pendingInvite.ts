@@ -8,6 +8,10 @@ const KEY = 'joey.invite';
 
 export const setPendingInvite = (code: string) => localStorage.setItem(KEY, code);
 export const clearPendingInvite = () => localStorage.removeItem(KEY);
+/** "Get started" cancels an earlier "I have an invite" tap, but keeps a code that came from a link. */
+export const cancelInvitePrompt = () => {
+  if (localStorage.getItem(KEY) === '') clearPendingInvite();
+};
 
 /** For the first screens after sign-in: opens the waiting invite, once. */
 export function usePendingInvite() {
