@@ -10,7 +10,7 @@ import { AuthProvider, useAuth } from '@/data/auth/AuthProvider';
 import { DATABASE_NAME, migrateDbIfNeeded } from '@/data/db';
 import { SyncProvider, useSync } from '@/data/sync/SyncProvider';
 import { canLog } from '@/lib/permissions';
-import { stageFor } from '@/lib/stage';
+import { STAGE_START, stageFor } from '@/lib/stage';
 import { ToastProvider } from '@/components/Toast';
 import { ThemeProvider, useTheme } from '@/theme/theme';
 
@@ -58,41 +58,41 @@ function AppStack() {
   const { checked } = useSync();
   const { account } = useAuth();
   const stage = stageFor({ accountId: account?.id ?? null, hasBaby: !!baby, ownerId: me?.accountId ?? null, checked });
+  const start = STAGE_START[stage];
   const sheet = { presentation: 'modal' as const, contentStyle: { backgroundColor: c.ground } };
   return (
     <>
       <StatusBar style={night ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.ground } }}>
-        <Stack.Protected guard={stage === 'home'}>
+        <Stack.Protected guard={stage === 'home'} redirectTo={start}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="family/index" />
           <Stack.Screen name="family/invite" />
           <Stack.Screen name="family/[id]" />
         </Stack.Protected>
-        <Stack.Protected guard={stage === 'home' && !!me && canLog(me)}>
+        <Stack.Protected guard={stage === 'home' && !!me && canLog(me)} redirectTo={start}>
           <Stack.Screen name="quick-add" options={sheet} />
           <Stack.Screen name="log/sleep" options={sheet} />
           <Stack.Screen name="log/breast" options={sheet} />
           <Stack.Screen name="log/bottle" options={sheet} />
           <Stack.Screen name="log/diaper" options={sheet} />
         </Stack.Protected>
-        <Stack.Protected guard={stage === 'welcome'}>
+        <Stack.Protected guard={stage === 'welcome'} redirectTo={start}>
           <Stack.Screen name="(auth)" />
         </Stack.Protected>
-        <Stack.Protected guard={stage === 'checking'}>
+        <Stack.Protected guard={stage === 'checking'} redirectTo={start}>
           <Stack.Screen name="checking" />
         </Stack.Protected>
-        <Stack.Protected guard={stage === 'setup'}>
+        <Stack.Protected guard={stage === 'setup'} redirectTo={start}>
           <Stack.Screen name="setup" />
         </Stack.Protected>
-        <Stack.Protected guard={stage === 'claim'}>
+        <Stack.Protected guard={stage === 'claim'} redirectTo={start}>
           <Stack.Screen name="claim" />
         </Stack.Protected>
-        <Stack.Protected guard={stage === 'other-account'}>
+        <Stack.Protected guard={stage === 'other-account'} redirectTo={start}>
           <Stack.Screen name="other-account" />
         </Stack.Protected>
-        {/* Last, so it's never the screen the router falls back to. */}
-        <Stack.Protected guard={stage === 'home' || stage === 'setup'}>
+        <Stack.Protected guard={stage === 'home' || stage === 'setup'} redirectTo={start}>
           <Stack.Screen name="join" />
         </Stack.Protected>
       </Stack>

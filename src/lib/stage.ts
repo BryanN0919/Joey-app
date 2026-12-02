@@ -17,3 +17,13 @@ export function stageFor(s: {
   if (!s.ownerId) return 'claim';
   return 'home';
 }
+
+/** Each stage's first screen. Without this the router picks by file name, and /join beats /setup. */
+export const STAGE_START: Record<Stage, string> = {
+  welcome: '/welcome',
+  checking: '/checking',
+  setup: '/setup',
+  claim: '/claim',
+  'other-account': '/other-account',
+  home: '/',
+};
