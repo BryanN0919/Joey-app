@@ -37,7 +37,8 @@
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "test:rls": "node --env-file=.env.local scripts/test-rls.mjs"
   },
   "private": true,
   "overrides": {
