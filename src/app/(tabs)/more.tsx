@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { Alert, TextInput, View } from 'react-native';
-import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import Constants from 'expo-constants';
 import { TimeField } from '@/components/TimeField';
@@ -14,7 +13,6 @@ import { fonts } from '@/theme/tokens';
 /** More tab — for step 1: baby profile, your name, preferences, data. Insights, Learn, Family come later. */
 export default function More() {
   const db = useSQLiteContext();
-  const router = useRouter();
   const baby = useBaby();
   const { settings } = useApp();
   const myName = useMe().name;
@@ -99,8 +97,7 @@ export default function More() {
                       text: 'Delete everything',
                       style: 'destructive',
                       onPress: async () => {
-                        await deleteAllData(db);
-                        router.replace('/setup');
+                        await deleteAllData(db); // the tabs layout goes to setup once the baby is gone
                       },
                     },
                   ]),

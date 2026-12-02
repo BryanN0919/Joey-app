@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, TextInput, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { Alert, KeyboardAvoidingView, Platform, TextInput, View } from 'react-native';
+import { Redirect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { Button, Card, Screen, SectionLabel, T } from '@/components/ui';
 import { TimeField } from '@/components/TimeField';
-import { ensureFamily, saveBaby } from '@/data/repo';
+import { useApp } from '@/data/AppState';
+import { setUpBaby } from '@/data/actions';
 import { toISODate } from '@/lib/time';
 import { useTheme } from '@/theme/theme';
 import { fonts, radius } from '@/theme/tokens';
@@ -15,7 +16,7 @@ import { fonts, radius } from '@/theme/tokens';
  */
 export default function Setup() {
   const db = useSQLiteContext();
-  const router = useRouter();
+  const { baby } = useApp();
   const { c } = useTheme();
   const [name, setName] = useState('');
   const [me, setMe] = useState('');
@@ -36,10 +37,18 @@ export default function Setup() {
 
   const save = async () => {
     setSaving(true);
-    await ensureFamily(db, me.trim() || 'You');
-    await saveBaby(db, { name: name.trim(), birthDate: toISODate(new Date(birth)) });
-    router.replace('/');
+    try {
+      await setUpBaby(db, me.trim() || 'You', { name: name.trim(), birthDate: toISODate(new Date(birth)) });
+    } catch (err) {
+      console.warn('[joey] setup failed', err);
+      setSaving(false);
+      Alert.alert("Couldn't save", 'Please try again.');
+    }
   };
+
+  // Leave only once the saved baby has loaded. Navigating straight after the save let Home see
+  // "no baby yet" and send people back here to fill it in twice.
+  if (baby) return <Redirect href="/" />;
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>

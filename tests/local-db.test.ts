@@ -6,7 +6,7 @@ import { execSync } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
 import { migrateDbIfNeeded } from '../src/data/db';
 import * as repo from '../src/data/repo';
-import { saveBreastTimer, startSleep, stopSleep, undoStopSleep } from '../src/data/actions';
+import { saveBreastTimer, setUpBaby, startSleep, stopSleep, undoStopSleep } from '../src/data/actions';
 
 function open() {
   const raw = new DatabaseSync(':memory:');
@@ -103,6 +103,15 @@ test('local db: upgrading before setup was finished, then setting up', async () 
   assert.equal((await repo.getMe(db))!.name, 'Alex');
   assert.equal(all(db, 'SELECT * FROM families').length, 1);
   assert.equal((await repo.getBaby(db))!.name, 'Mia');
+});
+
+test('local db: saving setup twice keeps one baby with the latest details', async () => {
+  const db = open();
+  await migrateDbIfNeeded(db);
+  await setUpBaby(db, 'Sam', { name: 'Mia', birthDate: '2026-08-01' });
+  await setUpBaby(db, 'Alex', { name: 'Maya', birthDate: '2026-08-02' });
+  assert.deepEqual(all(db, 'SELECT name, birth_date FROM babies'), [{ name: 'Maya', birth_date: '2026-08-02' }]);
+  assert.equal((await repo.getMe(db))!.name, 'Alex');
 });
 
 test('local db: stopping a timer twice makes one entry; undo starts a new timer', async () => {
