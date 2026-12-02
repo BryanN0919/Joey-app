@@ -8,6 +8,7 @@ import { Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold, useFonts } fro
 import { AppStateProvider, useApp } from '@/data/AppState';
 import { AuthProvider, useAuth } from '@/data/auth/AuthProvider';
 import { DATABASE_NAME, migrateDbIfNeeded } from '@/data/db';
+import { SyncProvider, useSync } from '@/data/sync/SyncProvider';
 import { stageFor } from '@/lib/stage';
 import { ToastProvider } from '@/components/Toast';
 import { ThemeProvider, useTheme } from '@/theme/theme';
@@ -23,7 +24,9 @@ export default function RootLayout() {
       <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrateDbIfNeeded}>
         <AuthProvider>
           <AppStateProvider>
-            <Themed />
+            <SyncProvider>
+              <Themed />
+            </SyncProvider>
           </AppStateProvider>
         </AuthProvider>
       </SQLiteProvider>
@@ -51,8 +54,9 @@ function Themed() {
 function AppStack() {
   const { c, night } = useTheme();
   const { baby, me } = useApp();
+  const { checked } = useSync();
   const { account } = useAuth();
-  const stage = stageFor({ accountId: account?.id ?? null, hasBaby: !!baby, ownerId: me?.accountId ?? null });
+  const stage = stageFor({ accountId: account?.id ?? null, hasBaby: !!baby, ownerId: me?.accountId ?? null, checked });
   const sheet = { presentation: 'modal' as const, contentStyle: { backgroundColor: c.ground } };
   return (
     <>
@@ -68,6 +72,9 @@ function AppStack() {
         </Stack.Protected>
         <Stack.Protected guard={stage === 'welcome'}>
           <Stack.Screen name="(auth)" />
+        </Stack.Protected>
+        <Stack.Protected guard={stage === 'checking'}>
+          <Stack.Screen name="checking" />
         </Stack.Protected>
         <Stack.Protected guard={stage === 'setup'}>
           <Stack.Screen name="setup" />

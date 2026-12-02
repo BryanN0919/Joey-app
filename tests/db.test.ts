@@ -3,8 +3,8 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID as uuid } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
+import { asUser, startServer } from './server';
 
 const db = new PGlite();
 const mom = uuid(), nanny = uuid(), gran = uuid(), stranger = uuid();
@@ -12,13 +12,7 @@ const fam = uuid(), momC = uuid(), nannyC = uuid(), granC = uuid(), baby = uuid(
 const otherFam = uuid(), otherC = uuid();
 const T0 = Date.now() - 3_600_000;
 
-async function as<T = any>(user: string | null, sql: string, params: unknown[] = []): Promise<T[]> {
-  return db.transaction(async (tx) => {
-    await tx.query(`select set_config('test.uid', $1, true)`, [user ?? '']);
-    await tx.exec(`set local role ${user ? 'authenticated' : 'anon'}`);
-    return (await tx.query<T>(sql, params)).rows;
-  });
-}
+const as = <T = any>(user: string | null, sql: string, params: unknown[] = []) => asUser<T>(db, user, sql, params);
 type Result = { status: string; reason: string | null; row: any };
 async function push(user: string, table: string, row: object, family = fam): Promise<Result> {
   const rows = await as(user, 'select public.sync_push($1, $2::jsonb) as r', [family, JSON.stringify([{ table, row }])]);
@@ -38,22 +32,7 @@ async function join(user: string, caregiver: string, permission: string) {
 }
 
 before(async () => {
-  await db.exec(`
-    create role anon; create role authenticated; create role service_role;
-    create schema auth; create schema realtime;
-    grant usage on schema auth, realtime, public to anon, authenticated;
-    create table auth.users (id uuid primary key);
-    create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
-    create table realtime.messages (topic text);
-    alter table realtime.messages enable row level security;
-    grant select on realtime.messages to authenticated;
-    create function realtime.topic() returns text language sql stable as $$ select current_setting('test.topic', true) $$;
-    create function realtime.send(jsonb, text, text, boolean) returns void language sql as $$ insert into realtime.messages values ($3) $$;
-    -- Older Supabase projects grant everything by default; the migration must take it back.
-    alter default privileges in schema public grant all on tables to anon, authenticated;
-    alter default privileges in schema public grant execute on functions to anon, authenticated;
-  `);
-  for (const f of readdirSync('supabase/migrations').sort()) await db.exec(readFileSync(`supabase/migrations/${f}`, 'utf8'));
+  await startServer(db);
   for (const u of [mom, nanny, gran, stranger]) await db.query('insert into auth.users values ($1)', [u]);
   await as(mom, 'select public.create_family($1, $2, $3)', [fam, momC, 'Mom']);
   await as(stranger, 'select public.create_family($1, $2, $3)', [otherFam, otherC, 'Stranger']);

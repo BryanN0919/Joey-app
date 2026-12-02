@@ -9,6 +9,7 @@ import { Button, Card, IconButton, Row, Screen, T } from '@/components/ui';
 import { useApp, useBaby, useMe } from '@/data/AppState';
 import { startSleep, stopSleep, undoStopSleep } from '@/data/actions';
 import { useLiveQuery, useNow } from '@/data/hooks';
+import { syncText, useSync } from '@/data/sync/SyncProvider';
 import { addEntry, deleteEntry, entriesBetween, lastEntryOfTypes, setSetting } from '@/data/repo';
 import type { AnyEntry } from '@/data/types';
 import { nextNapWindow } from '@/lib/sleep';
@@ -29,6 +30,7 @@ export default function Home() {
   const now = useNow(1000);
   const dayStart = startOfDay(now);
   const { id: me } = useMe();
+  const syncNote = syncText(useSync());
 
   const today = useLiveQuery((d) => entriesBetween(d, baby.id, dayStart, dayStart + DAY), ['entries'], [baby.id, dayStart]) ?? [];
   const lastSleep = useLiveQuery((d) => lastEntryOfTypes(d, baby.id, ['sleep']), ['entries'], [baby.id]);
@@ -81,6 +83,11 @@ export default function Home() {
             <T size={13} weight="600" muted>
               {formatAge(baby.birthDate, now)} · {formatShortDate(now)}
             </T>
+            {syncNote ? (
+              <T size={12} muted>
+                {syncNote}
+              </T>
+            ) : null}
           </View>
         </Pressable>
         <IconButton icon={night ? 'sun' : 'sleep'} label={night ? 'Turn off Night Mode' : 'Turn on Night Mode'} onPress={() => setSetting(db, 'nightMode', !night)} />

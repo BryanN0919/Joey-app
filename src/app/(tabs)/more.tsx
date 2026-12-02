@@ -6,6 +6,7 @@ import { TimeField } from '@/components/TimeField';
 import { Button, Card, Row, Screen, SectionLabel, Segmented, T, ToggleRow } from '@/components/ui';
 import { useApp, useBaby, useMe } from '@/data/AppState';
 import { useAuth } from '@/data/auth/AuthProvider';
+import { syncText, useSync } from '@/data/sync/SyncProvider';
 import { deleteAllData, renameMe, saveBaby, setSetting } from '@/data/repo';
 import { parseISODate, toISODate } from '@/lib/time';
 import { useTheme } from '@/theme/theme';
@@ -18,6 +19,7 @@ export default function More() {
   const { settings } = useApp();
   const myName = useMe().name;
   const { account, signOut } = useAuth();
+  const sync = useSync();
   const { c } = useTheme();
   const [babyName, setBabyName] = useState(baby.name);
   const [me, setMe] = useState(myName);
@@ -60,6 +62,9 @@ export default function More() {
       <SectionLabel>Account</SectionLabel>
       <Card style={{ gap: 10 }}>
         <T size={15}>{account?.email ?? 'Signed in'}</T>
+        <T size={14} muted>
+          {syncText(sync) ?? 'Everything is synced.'}
+        </T>
         <Button
           label="Sign out"
           variant="outline"
@@ -94,27 +99,28 @@ export default function More() {
       <SectionLabel>Your data</SectionLabel>
       <Card style={{ gap: 10 }}>
         <T size={14} muted>
-          Everything is saved on this phone and works offline. Syncing and sharing with other caregivers (iPhone or Android) arrives in the next build.
+          Everything is saved on this phone, works offline, and syncs to your account. Deleting it from your account too comes in a later build.
         </T>
         <Button
-          label="Delete all data"
+          label="Remove data from this phone"
           icon="trash"
           variant="outline"
           color={c.danger}
           onPress={() =>
-            Alert.alert('Delete all data?', 'This removes every entry, timer and your baby profile from this phone.', [
+            Alert.alert('Remove data from this phone?', 'This also signs you out. Synced data stays in your account and comes back when you sign in.', [
               { text: 'Cancel', style: 'cancel' },
               {
                 text: 'Continue',
                 style: 'destructive',
                 onPress: () =>
-                  Alert.alert('Are you sure?', 'This cannot be undone.', [
+                  Alert.alert('Are you sure?', sync.waiting + sync.refused ? `${sync.waiting + sync.refused} changes have not been synced and will be lost for good.` : 'Everything on this phone has been synced.', [
                     { text: 'Cancel', style: 'cancel' },
                     {
-                      text: 'Delete everything',
+                      text: 'Remove',
                       style: 'destructive',
                       onPress: async () => {
-                        await deleteAllData(db); // the root layout shows setup once the baby is gone
+                        await signOut(); // first, so a sync can't bring the data straight back
+                        await deleteAllData(db);
                       },
                     },
                   ]),

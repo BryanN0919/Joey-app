@@ -3,32 +3,11 @@ import './expo-stubs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execSync } from 'node:child_process';
-import { DatabaseSync } from 'node:sqlite';
+import { open } from './sqlite';
 import { migrateDbIfNeeded } from '../src/data/db';
 import * as repo from '../src/data/repo';
 import { saveBreastTimer, setUpBaby, startSleep, stopSleep, undoStopSleep } from '../src/data/actions';
 
-function open() {
-  const raw = new DatabaseSync(':memory:');
-  const db: any = {
-    raw,
-    execAsync: async (sql: string) => raw.exec(sql),
-    runAsync: async (sql: string, ...p: any[]) => raw.prepare(sql).run(...p),
-    getFirstAsync: async (sql: string, ...p: any[]) => raw.prepare(sql).get(...p) ?? null,
-    getAllAsync: async (sql: string, ...p: any[]) => raw.prepare(sql).all(...p),
-    withTransactionAsync: async (fn: () => Promise<void>) => {
-      raw.exec('BEGIN');
-      try {
-        await fn();
-        raw.exec('COMMIT');
-      } catch (e) {
-        raw.exec('ROLLBACK');
-        throw e;
-      }
-    },
-  };
-  return db;
-}
 const all = (db: any, sql: string) => db.raw.prepare(sql).all().map((r: object) => ({ ...r })) as any[];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
