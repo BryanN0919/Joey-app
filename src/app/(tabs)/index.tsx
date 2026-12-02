@@ -1,0 +1,293 @@
+import { Pressable, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
+import * as Haptics from 'expo-haptics';
+import { DayBar } from '@/components/DayBar';
+import { Icon, type IconName } from '@/components/Icon';
+import { useToast } from '@/components/Toast';
+import { Button, Card, IconButton, Row, Screen, T } from '@/components/ui';
+import { useApp, useBaby } from '@/data/AppState';
+import { startSleep, stopSleep, undoStopSleep } from '@/data/actions';
+import { useLiveQuery, useNow } from '@/data/hooks';
+import { addEntry, deleteEntry, entriesBetween, lastEntryOfTypes, setSetting } from '@/data/repo';
+import type { AnyEntry } from '@/data/types';
+import { nextNapWindow } from '@/lib/sleep';
+import { describeEntry, formatAmount, summarizeDay } from '@/lib/summary';
+import { DAY, formatAge, formatAgo, formatClock, formatDuration, formatShortDate, startOfDay } from '@/lib/time';
+import { elapsed, isRunning, runningSide } from '@/lib/timer';
+import { useTheme } from '@/theme/theme';
+import type { CategoryKey } from '@/theme/tokens';
+
+/** S-HOME-01 Home Dashboard */
+export default function Home() {
+  const db = useSQLiteContext();
+  const router = useRouter();
+  const toast = useToast();
+  const baby = useBaby();
+  const { settings, timer } = useApp();
+  const { c, cat, night } = useTheme();
+  const now = useNow(1000);
+  const dayStart = startOfDay(now);
+  const me = settings.caregiverName;
+
+  const today = useLiveQuery((d) => entriesBetween(d, baby.id, dayStart, dayStart + DAY), ['entries'], [baby.id, dayStart]) ?? [];
+  const lastSleep = useLiveQuery((d) => lastEntryOfTypes(d, baby.id, ['sleep']), ['entries'], [baby.id]);
+  const lastFeed = useLiveQuery((d) => lastEntryOfTypes(d, baby.id, ['breast', 'bottle']), ['entries'], [baby.id]);
+  const lastBreast = useLiveQuery((d) => lastEntryOfTypes(d, baby.id, ['breast']), ['entries'], [baby.id]);
+  const lastDiaper = useLiveQuery((d) => lastEntryOfTypes(d, baby.id, ['diaper']), ['entries'], [baby.id]);
+
+  const sleepTimer = timer('sleep');
+  const breastTimer = timer('breast');
+  const asleep = !!sleepTimer;
+  const lastWake = lastSleep?.endTime ?? null;
+  const summary = summarizeDay(today, dayStart, dayStart + DAY, now, settings.units);
+  const s = cat('sleep');
+
+  const onSleepButton = async () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    if (sleepTimer) {
+      const snapshot = sleepTimer;
+      const id = await stopSleep(db, sleepTimer, me);
+      toast({ text: 'Sleep saved', actionLabel: 'Undo', onAction: () => undoStopSleep(db, id, snapshot, me) });
+    } else {
+      await startSleep(db, baby.id, me);
+    }
+  };
+
+  const logWet = async () => {
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    const id = await addEntry(db, { babyId: baby.id, type: 'diaper', startTime: Date.now(), data: { kind: 'wet' } }, me);
+    toast({ text: 'Wet diaper logged', actionLabel: 'Undo', onAction: () => deleteEntry(db, id) });
+  };
+
+  const nextSide = lastBreast?.type === 'breast' ? (lastBreast.data.lastSide === 'left' ? 'Right' : 'Left') : null;
+  const nap = !asleep && lastWake ? nextNapWindow(lastWake, baby.birthDate, now) : null;
+  const firstDay = lastFeed === null && lastSleep === null && lastDiaper === null && !asleep;
+
+  return (
+    <Screen bottomPad={asleep || breastTimer ? 200 : 120}>
+      {/* Header */}
+      <Row style={{ justifyContent: 'space-between' }}>
+        <Pressable accessibilityRole="button" accessibilityLabel={`${baby.name}, ${formatAge(baby.birthDate, now)}. Edit profile`} onPress={() => router.navigate('/more')} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 }}>
+          <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: cat('breast').tile, alignItems: 'center', justifyContent: 'center' }}>
+            <T size={18} weight="800" color={cat('breast').icon}>
+              {baby.name.slice(0, 1).toUpperCase()}
+            </T>
+          </View>
+          <View>
+            <T size={20} weight="800">
+              {baby.name}
+            </T>
+            <T size={13} weight="600" muted>
+              {formatAge(baby.birthDate, now)} · {formatShortDate(now)}
+            </T>
+          </View>
+        </Pressable>
+        <IconButton icon={night ? 'sun' : 'sleep'} label={night ? 'Turn off Night Mode' : 'Turn on Night Mode'} onPress={() => setSetting(db, 'nightMode', !night)} />
+      </Row>
+
+      {/* Sleep hero */}
+      <Pressable accessibilityRole="button" accessibilityLabel="Open sleep log" onPress={() => router.push('/log/sleep')}>
+        <View style={{ backgroundColor: s.tile, borderRadius: 26, padding: 18, paddingLeft: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, overflow: 'hidden' }}>
+          <View style={{ position: 'absolute', right: -28, top: -30, opacity: 0.16 }}>
+            <Icon name="sleep" size={150} color={s.icon} strokeWidth={1} />
+          </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Row gap={6}>
+              <Icon name="sleep" size={18} color={s.ink} strokeWidth={2.2} />
+              <T size={14} weight="800" color={s.ink}>
+                {asleep ? (isRunning(sleepTimer.segments) ? 'Asleep for' : 'Sleep paused') : 'Awake for'}
+              </T>
+            </Row>
+            <T size={36} weight="800" style={{ letterSpacing: -0.5 }}>
+              {asleep ? formatDuration(elapsed(sleepTimer.segments, now)) : lastWake ? formatDuration(now - lastWake) : '—'}
+            </T>
+            <T size={13} weight="600" muted>
+              {asleep ? `Started ${formatClock(sleepTimer.segments[0].start, settings.use24h)}` : lastWake ? `Woke ${formatClock(lastWake, settings.use24h)} · by ${lastSleep?.updatedBy}` : 'No sleep logged yet'}
+            </T>
+          </View>
+          <Button label={asleep ? 'Stop' : 'Start sleep'} icon={asleep ? 'stop' : 'play'} big color={s.icon} textColor={night ? '#0E0A08' : '#FFFFFF'} onPress={onSleepButton} />
+        </View>
+      </Pressable>
+
+      {/* Since-last cards */}
+      <View style={{ flexDirection: 'row', gap: 12 }}>
+        <SinceCard
+          k="breast"
+          icon="breast"
+          label={breastTimer ? 'Feeding now' : 'Last feed'}
+          value={breastTimer ? formatDuration(elapsed(breastTimer.segments, now)) : lastFeed ? formatAgo(lastFeed.endTime ?? lastFeed.startTime, now) : '—'}
+          detail={breastTimer ? `${runningSide(breastTimer.segments) === 'right' ? 'Right' : 'Left'} side` : lastFeed ? shortFeed(lastFeed, settings.units) : 'No feeds yet'}
+          chip={!breastTimer && nextSide ? `Next side: ${nextSide}` : undefined}
+          onPress={() => router.push(lastFeed?.type === 'bottle' && !breastTimer ? '/log/bottle' : '/log/breast')}
+        />
+        <SinceCard
+          k="diaper"
+          icon="diaper"
+          label="Last diaper"
+          value={lastDiaper ? formatAgo(lastDiaper.startTime, now) : '—'}
+          detail={lastDiaper ? `${describeEntry(lastDiaper, settings.units).title.replace(' diaper', '')} · by ${lastDiaper.createdBy}` : 'None yet'}
+          onPress={() => router.push('/log/diaper')}
+        />
+      </View>
+
+      {firstDay ? (
+        <Card>
+          <T size={17} weight="800">
+            Log your first feed
+          </T>
+          <T size={14} muted style={{ marginTop: 4 }}>
+            Tap Breast or Bottle below. Joey starts showing patterns and nap windows as soon as you log.
+          </T>
+        </Card>
+      ) : null}
+
+      {/* Next nap */}
+      {nap ? (
+        <Pressable accessibilityRole="button" onPress={() => router.navigate('/sleep')}>
+          <Card style={{ gap: 10 }}>
+            <Row style={{ justifyContent: 'space-between' }}>
+              <T size={13} weight="800" color={s.ink}>
+                Next nap window
+              </T>
+              <View style={{ backgroundColor: c.successSoft, borderRadius: 10, paddingHorizontal: 9, paddingVertical: 3 }}>
+                <T size={12} weight="800" color={night ? c.ink : '#1E5B26'}>
+                  Age-based estimate
+                </T>
+              </View>
+            </Row>
+            <Row style={{ justifyContent: 'space-between', alignItems: 'flex-end' }}>
+              <T size={24} weight="800">
+                {formatClock(nap.start, settings.use24h)} – {formatClock(nap.end, settings.use24h)}
+              </T>
+              <T size={14} muted>
+                {now < nap.start ? `in ${formatDuration(nap.start - now)}` : now <= nap.end ? 'open now' : 'window passed'}
+              </T>
+            </Row>
+            <View style={{ height: 8, borderRadius: 4, backgroundColor: night ? c.segmentTrack : '#ECEAF8', overflow: 'hidden' }}>
+              <View style={{ width: `${Math.min(100, ((now - (lastWake ?? now)) / (nap.end - (lastWake ?? now))) * 100)}%`, height: '100%', backgroundColor: s.icon, borderRadius: 4 }} />
+            </View>
+            <T size={11} weight="600" muted>
+              General information only, not medical advice.
+            </T>
+          </Card>
+        </Pressable>
+      ) : null}
+
+      {/* Today summary */}
+      <Pressable accessibilityRole="button" accessibilityLabel="Today's totals. Open timeline" onPress={() => router.navigate('/timeline')}>
+        <Card style={{ flexDirection: 'row', paddingHorizontal: 6, paddingVertical: 14 }}>
+          <Stat value={formatDuration(summary.sleepMs)} label="Sleep" />
+          <Stat value={String(summary.naps)} label="Naps" />
+          <Stat value={String(summary.feeds)} label={summary.bottleAmount ? `Feeds · ${formatAmount(summary.bottleAmount, settings.units)}` : 'Feeds'} />
+          <Stat value={String(summary.wet)} label="Wet" />
+          <Stat value={String(summary.dirty)} label="Dirty" />
+        </Card>
+      </Pressable>
+
+      <Pressable accessibilityRole="button" onPress={() => router.navigate('/timeline')}>
+        <Card style={{ gap: 8 }}>
+          <T size={13} weight="800" muted>
+            Today
+          </T>
+          <DayBar entries={today} dayStart={dayStart} now={now} />
+        </Card>
+      </Pressable>
+
+      {/* Quick log */}
+      <T size={16} weight="800">
+        Quick log
+      </T>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+        <QuickTile k="sleep" label="Sleep" onPress={() => router.push('/log/sleep')} />
+        <QuickTile k="breast" label="Breast" onPress={() => router.push('/log/breast')} />
+        <QuickTile k="bottle" label="Bottle" onPress={() => router.push('/log/bottle')} />
+        <QuickTile k="diaper" label="Diaper" onPress={() => router.push('/log/diaper')} />
+        <QuickTile k="diaper" label="Wet · 1 tap" onPress={logWet} />
+        <QuickTile label="More…" icon="plus" onPress={() => router.push('/quick-add')} />
+      </View>
+    </Screen>
+  );
+}
+
+function shortFeed(e: AnyEntry, unit: 'oz' | 'ml') {
+  if (e.type === 'breast') {
+    const side = e.data.lastSide === 'left' ? 'Left' : 'Right';
+    const mins = Math.round((e.data.lastSide === 'left' ? e.data.leftSeconds : e.data.rightSeconds) / 60);
+    return `Breast · ${side} ${mins}m`;
+  }
+  return describeEntry(e, unit).title;
+}
+
+function SinceCard({ k, icon, label, value, detail, chip, onPress }: { k: CategoryKey; icon: IconName; label: string; value: string; detail: string; chip?: string; onPress: () => void }) {
+  const { cat, c, night } = useTheme();
+  const t = cat(k);
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${value}. ${detail}`} onPress={onPress} style={{ flex: 1 }}>
+      <View style={{ backgroundColor: t.tile, borderRadius: 22, padding: 16, gap: 4, minHeight: 124 }}>
+        <Row gap={6}>
+          <Icon name={icon} size={17} color={t.ink} strokeWidth={2.2} />
+          <T size={13} weight="800" color={t.ink}>
+            {label}
+          </T>
+        </Row>
+        <T size={22} weight="800">
+          {value}
+        </T>
+        <T size={13} weight="600" muted numberOfLines={2}>
+          {detail}
+        </T>
+        {chip ? (
+          <View style={{ alignSelf: 'flex-start', marginTop: 4, backgroundColor: night ? c.chipOff : '#FFFFFF', borderRadius: 10, paddingHorizontal: 9, paddingVertical: 3 }}>
+            <T size={12} weight="800" color={t.ink}>
+              {chip}
+            </T>
+          </View>
+        ) : null}
+      </View>
+    </Pressable>
+  );
+}
+
+function Stat({ value, label }: { value: string; label: string }) {
+  return (
+    <View style={{ flex: 1, alignItems: 'center', gap: 2 }}>
+      <T size={17} weight="800">
+        {value}
+      </T>
+      <T size={12} muted style={{ textAlign: 'center' }}>
+        {label}
+      </T>
+    </View>
+  );
+}
+
+function QuickTile({ k, label, icon, onPress }: { k?: CategoryKey; label: string; icon?: IconName; onPress: () => void }) {
+  const { cat, c } = useTheme();
+  const t = k ? cat(k) : null;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        width: '31%',
+        flexGrow: 1,
+        minHeight: 76,
+        borderRadius: 20,
+        backgroundColor: t ? t.tile : c.surface,
+        borderWidth: t ? 0 : 1,
+        borderColor: c.line,
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 4,
+        opacity: pressed ? 0.8 : 1,
+      })}
+    >
+      <Icon name={icon ?? (k as CategoryKey)} size={26} color={t ? t.ink : c.primary} />
+      <T size={14} weight="800" color={t ? t.ink : c.primary}>
+        {label}
+      </T>
+    </Pressable>
+  );
+}
