@@ -1,18 +1,20 @@
 # Joey — baby tracker (iOS + Android)
 
-React Native + Expo (SDK 58), TypeScript, Expo Router. This is **build step 1** from the spec (§17):
-the app shell with real logging, saved on the phone. No accounts or cloud sync yet.
+React Native + Expo (SDK 58), TypeScript, Expo Router. This covers **build steps 1 and 2** from the spec (§17):
+real logging saved on the phone, plus accounts, sync and caregiver sharing through Supabase.
 
 ## Run it on your phone
 
 1. Install **Node.js LTS** from https://nodejs.org
 2. Install **Expo Go** on your phone (App Store / Google Play). It must support **SDK 58**.
-3. In this folder:
+3. Create `.env.local` with `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (and
+   `SUPABASE_SECRET_KEY` for the scripts only).
+4. In this folder:
    ```bash
    npm install
    npx expo start
    ```
-4. Scan the QR code: **iPhone** → Camera app; **Android** → the scanner in Expo Go.
+5. Scan the QR code: **iPhone** → Camera app; **Android** → the scanner in Expo Go.
    Phone and computer must be on the same Wi-Fi. If they aren't, run `npx expo start --tunnel`.
 
 ## What works
@@ -28,7 +30,9 @@ the app shell with real logging, saved on the phone. No accounts or cloud sync y
 | S-LOG-DIAPER | Wet/dirty/both/dry, color swatches with the "contact your pediatrician" tip for red/black/white, consistency, size, rash/cream/blowout |
 | S-TL-01 | Day view with ← → and date picker, totals, filters, list or 24-hour bar view; tap to edit, long-press to delete (with Undo) |
 | S-SLEEP-01 | Next nap window ("Why this time?"), awake/asleep, today's naps + estimated rest of day, last night, typical for age |
-| More | Baby profile, your name, oz/ml, 24-hour time, Night Mode, delete all data |
+| More | Baby profile, your name, oz/ml, 24-hour time, Night Mode, sign out, delete all data, delete account |
+| S-ONB-02/03/03b/10 | Welcome, email-code sign-in, accept an invite |
+| S-FAM-01/03/04 | Caregivers, invites, permissions (full / log only / view only), switch family |
 
 Also: floating active-timer pill above the tab bar, edit mode for every entry ("Last edited by…"),
 toasts with Undo, haptics, VoiceOver/TalkBack labels, 48pt+ tap targets, Night Mode (dim amber).
@@ -41,7 +45,8 @@ Timers are stored as start/stop timestamps, so they keep counting if the app is 
 src/app/                 routes (each file = a screen)
   (tabs)/                Home, Timeline, [+], Sleep, More
   log/                   sleep, breast, bottle, diaper sheets
-  quick-add.tsx, setup.tsx
+  (auth)/, family/       sign-in, caregivers and invites
+  quick-add.tsx, setup.tsx, join.tsx
 src/components/          shared UI (cards, chips, sheet, icons, timer pill, toast, pickers)
 src/data/                SQLite schema, queries, timer actions, live-query hooks
 src/lib/                 pure logic: time, timers, sleep windows, daily totals (unit-tested)
@@ -49,20 +54,24 @@ src/theme/               design tokens from the design canvas (light + night, 14
 tests/                   logic tests
 ```
 
-The database already has the sync fields from spec §15 (`updated_at`, `deleted_at`, `version`, `synced`),
-and deletes are soft deletes, so step 2 can add the backend without changing the data model.
+Entries are saved on the phone first and synced when there's a connection (`src/data/sync/`).
+The server side is in `supabase/migrations/`.
 
 ## Scripts
 
 ```bash
 npm run typecheck   # TypeScript
-npm test            # logic tests (time, timers, sleep windows, totals)
+npm test            # logic, local database, server SQL and sync tests
+npm run lint
+npm run test:rls    # permission check on the hosted project
+npm run dev:code -- you@example.com   # sign-in code without email
 npx expo start      # dev server
 ```
 
 ## Not in this build (next steps)
 
-- Step 2: accounts (Apple / Google / email), backend, sync, caregiver invites
+- Apple and Google sign-in; https invite links (need a domain and store builds)
+- Custom SMTP: until it's set up, sign-in emails only reach members of the Supabase team
 - Other categories: solids, pumping, growth, medicine, temperature, symptom, doctor, activity, note, milestone
 - Reminders and notifications, insights and reports, paywall
 - Native extras: Live Activities / ongoing timer notification, widgets, Watch, Siri, Quick Settings tiles

@@ -8,13 +8,16 @@ import { Button, Card, Row, Screen, SectionLabel, Segmented, T, ToggleRow } from
 import { useApp, useBaby, useMe } from '@/data/AppState';
 import { useAuth } from '@/data/auth/AuthProvider';
 import { syncText, useSync } from '@/data/sync/SyncProvider';
-import { deleteAllData, renameMe, saveBaby, setSetting } from '@/data/repo';
+import { deleteAccount, deleteFamily } from '@/data/family';
+import { renameMe, saveBaby, setSetting, soleFullFamilies } from '@/data/repo';
+import { pendingCounts } from '@/data/sync/engine';
+import { familyErrorText } from '@/lib/invites';
 import { canManage } from '@/lib/permissions';
 import { parseISODate, toISODate } from '@/lib/time';
 import { useTheme } from '@/theme/theme';
 import { fonts } from '@/theme/tokens';
 
-/** More tab — for step 1: baby profile, your name, preferences, data. Insights, Learn, Family come later. */
+/** More tab: baby profile, your name, family, account, preferences, deletion. Insights and Learn come later. */
 export default function More() {
   const db = useSQLiteContext();
   const baby = useBaby();
@@ -23,14 +26,80 @@ export default function More() {
   const myName = person.name;
   const manage = canManage(person);
   const router = useRouter();
-  const { account, signOut } = useAuth();
+  const { account } = useAuth();
   const sync = useSync();
   const { c } = useTheme();
+  const [busy, setBusy] = useState(false);
   const [babyName, setBabyName] = useState(baby.name);
   const [me, setMe] = useState(myName);
 
   useEffect(() => setBabyName(baby.name), [baby.name]);
   useEffect(() => setMe(myName), [myName]);
+
+  const run = async (fn: () => Promise<unknown>) => {
+    setBusy(true);
+    try {
+      await fn();
+    } catch (err) {
+      Alert.alert("Couldn't finish", familyErrorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const confirm = (title: string, text: string, label: string, then: () => void) =>
+    Alert.alert(title, text, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: label, style: 'destructive', onPress: then },
+    ]);
+
+  const askSignOut = () =>
+    run(async () => {
+      let left = await pendingCounts(db);
+      if (left.waiting) {
+        await sync.syncNow();
+        left = await pendingCounts(db);
+      }
+      const unsent = left.waiting + left.refused;
+      confirm(
+        unsent ? 'Sign out and lose changes?' : 'Sign out?',
+        unsent
+          ? `${unsent} ${unsent === 1 ? "change hasn't" : "changes haven't"} synced and will be lost for good. Everything else comes back when you sign in again.`
+          : "Your family's data is removed from this phone and comes back when you sign in again.",
+        'Sign out',
+        () => run(sync.clearPhone),
+      );
+    });
+
+  const askDeleteFamily = () =>
+    confirm(`Delete all of ${baby.name}'s data?`, `This deletes ${baby.name}'s profile and every entry for everyone in the family, and removes all caregivers.`, 'Continue', () =>
+      confirm('Are you sure?', "This can't be undone.", 'Delete for everyone', () =>
+        run(async () => {
+          await sync.syncNow(); // a family made offline has to exist on the server first
+          await deleteFamily(person.familyId);
+          await sync.syncNow(); // this phone clears itself, like everyone else's
+        }),
+      ),
+    );
+
+  const askDeleteAccount = () =>
+    run(async () => {
+      await sync.syncNow();
+      const wipe = await soleFullFamilies(db);
+      const names = wipe.map((f) => f.babyName ?? 'your baby').join(' and ');
+      confirm(
+        'Delete your account?',
+        wipe.length
+          ? `Nobody else has full access to ${names}'s family, so all of that data is deleted for everyone in it. To keep it, give someone else full access first.`
+          : 'You leave your family. What you logged stays with them, without your name.',
+        'Continue',
+        () => confirm('Are you sure?', "Your account is deleted and this phone is cleared. This can't be undone.", 'Delete account', () =>
+          run(async () => {
+            await deleteAccount(wipe.map((f) => f.familyId));
+            await sync.clearPhone();
+          }),
+        ),
+      );
+    });
 
   const input = { flex: 1, minHeight: 48, textAlign: 'right' as const, fontFamily: fonts['800'], fontSize: 15, color: c.primary };
   const birth = parseISODate(baby.birthDate)?.getTime() ?? Date.now();
@@ -83,16 +152,7 @@ export default function More() {
         <T size={14} muted>
           {syncText(sync) ?? 'Everything is synced.'}
         </T>
-        <Button
-          label="Sign out"
-          variant="outline"
-          onPress={() =>
-            Alert.alert('Sign out?', "This phone's entries stay here. Sign in again with the same account to see them.", [
-              { text: 'Cancel', style: 'cancel' },
-              { text: 'Sign out', onPress: signOut },
-            ])
-          }
-        />
+        <Button label={busy ? 'Please wait…' : 'Sign out'} variant="outline" disabled={busy} onPress={askSignOut} />
       </Card>
 
       <SectionLabel>Preferences</SectionLabel>
@@ -117,35 +177,10 @@ export default function More() {
       <SectionLabel>Your data</SectionLabel>
       <Card style={{ gap: 10 }}>
         <T size={14} muted>
-          Everything is saved on this phone, works offline, and syncs to your account. Deleting it from your account too comes in a later build.
+          Saved on this phone so it works offline, and synced so your family can share it.
         </T>
-        <Button
-          label="Remove data from this phone"
-          icon="trash"
-          variant="outline"
-          color={c.danger}
-          onPress={() =>
-            Alert.alert('Remove data from this phone?', 'This also signs you out. Synced data stays in your account and comes back when you sign in.', [
-              { text: 'Cancel', style: 'cancel' },
-              {
-                text: 'Continue',
-                style: 'destructive',
-                onPress: () =>
-                  Alert.alert('Are you sure?', sync.waiting + sync.refused ? `${sync.waiting + sync.refused} changes have not been synced and will be lost for good.` : 'Everything on this phone has been synced.', [
-                    { text: 'Cancel', style: 'cancel' },
-                    {
-                      text: 'Remove',
-                      style: 'destructive',
-                      onPress: async () => {
-                        await signOut(); // first, so a sync can't bring the data straight back
-                        await deleteAllData(db);
-                      },
-                    },
-                  ]),
-              },
-            ])
-          }
-        />
+        {manage ? <Button label={`Delete all of ${baby.name}'s data`} icon="trash" variant="outline" color={c.danger} disabled={busy} onPress={askDeleteFamily} /> : null}
+        <Button label="Delete my account" icon="trash" variant="outline" color={c.danger} disabled={busy} onPress={askDeleteAccount} />
       </Card>
 
       <T size={12} muted style={{ textAlign: 'center' }}>

@@ -6,6 +6,7 @@ import { retryDelay } from '@/lib/merge';
 import { useApp } from '../AppState';
 import { useAuth } from '../auth/AuthProvider';
 import { subscribe } from '../events';
+import { deleteAllData } from '../repo';
 import { useLiveQuery } from '../hooks';
 import { supabase } from '../supabase';
 import { supabaseApi } from './api';
@@ -20,6 +21,8 @@ type Sync = {
   refused: number;
   /** Resolves after a full round that started after this call. Failures show up in `status`. */
   syncNow: () => Promise<void>;
+  /** Signs out and removes all family data from this phone. */
+  clearPhone: () => Promise<void>;
 };
 
 const Ctx = createContext<Sync | null>(null);
@@ -28,7 +31,7 @@ const AFTER_WRITE_MS = 1500;
 
 export function SyncProvider({ children }: { children: ReactNode }) {
   const db = useSQLiteContext();
-  const { account } = useAuth();
+  const { account, signOut } = useAuth();
   const { me, baby } = useApp();
   const accountId = account?.id ?? null;
   // Data from before accounts, or another account's data: upload and download nothing.
@@ -148,8 +151,13 @@ export function SyncProvider({ children }: { children: ReactNode }) {
         if (inFlight.current) await inFlight.current;
         await runRef.current();
       },
+      clearPhone: async () => {
+        await signOut(); // first, so no new sync can bring the data back
+        while (inFlight.current) await inFlight.current;
+        await deleteAllData(db);
+      },
     }),
-    [status, accountId, checkedFor, counts],
+    [status, accountId, checkedFor, counts, signOut, db],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -40,4 +40,10 @@ export const acceptInvite = (code: string, caregiverId: string, name: string, ro
 export const setCaregiverPermission = (id: string, permission: Permission) =>
   rpc<null>('set_caregiver_permission', { p_caregiver: id, p_permission: permission });
 
+/** Erases the baby's data for every caregiver in the family. */
+export const deleteFamily = (familyId: string) => rpc<null>('delete_family', { p_family: familyId });
+
+/** `wipe`: families the person agreed to erase because nobody else has full access. */
+export const deleteAccount = (wipe: string[]) => rpc<null>('delete_account', { p_wipe: wipe });
+
 export const removeCaregiver = (id: string) => rpc<null>('remove_caregiver', { p_caregiver: id });

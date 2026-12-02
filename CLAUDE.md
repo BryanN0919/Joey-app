@@ -10,9 +10,10 @@ it in the repo root next to this file. Screen IDs from the spec (S-HOME-01, S-LO
   (https://claude.ai/artifact/Sz2EUbVLq7Ktpiijwef24t). Tokens are mirrored in `src/theme/tokens.ts`.
   Look: big soft-tinted category cards, Nunito font, navy primary `#243B6B`, warm ground `#F5F2EC`,
   plus a dim amber Night Mode. Each of the 14 categories has a fixed tile/icon color (see tokens).
-- **Build step 1 is done** (this code): local-only app shell. Setup, Home, Quick Add, Sleep/Breast/Bottle/Diaper
+- **Build step 2** (accounts, sync, caregiver sharing) is on branch `step-2-sync`; see Backend below.
+- **Build step 1 is done**: the app shell. Setup, Home, Quick Add, Sleep/Breast/Bottle/Diaper
   log sheets (timer, manual, edit, delete), Timeline (list + 24h view), Sleep tab (age-based nap window),
-  More (profile, units, 24h, Night Mode, delete all). Data is in on-device SQLite.
+  More (profile, units, 24h, Night Mode). Data is in on-device SQLite.
 - **Expo SDK 58**: the App Store / Play Store Expo Go is 58.0.5 (checked 2026-12-02). Expo Go runs one SDK at a
   time, so check the store version before changing SDK. Expo Go requires being logged in (`npx expo login` + the app).
   `overrides` in `package.json` pins reanimated/worklets to the SDK's versions; update them with the SDK.
@@ -30,11 +31,24 @@ it in the repo root next to this file. Screen IDs from the spec (S-HOME-01, S-LO
 - Accessibility: 48pt+ tap targets (64pt+ for primary log buttons), labels on icon buttons.
 - Any guidance, prediction or insight screen shows: "General information only, not medical advice."
 
-## Next: build step 2 (needs a decision first)
+## Backend (build step 2, Supabase)
 
-Backend choice is still open: **Supabase (recommended)** or Firebase. Step 2 = accounts (Apple on iOS, Google,
-email one-time code), backend + sync engine, caregiver invites and shared family data. See spec §17–18.
-After that: reminders/notifications, insights, paywall (one subscription layer across both stores),
+- Schema, permissions and server functions: `supabase/migrations/`. Phones can only read tables (row-level security);
+  every write goes through a function that checks permission. Never edit an applied migration; add a new one.
+- Sign-in: email one-time code (`src/data/auth/`). Apple and Google come later as extra methods there.
+- Sync: `src/data/sync/engine.ts` (no React or Supabase imports), run by `SyncProvider`. Deletes win, then newest edit,
+  and the earliest start wins for timers. `synced`: 0 waiting, 1 same as server, 2 refused.
+- `src/lib/stage.ts` decides which screens someone sees. Don't navigate by hand after sign-in, setup or deletion.
+- Permissions: `src/lib/permissions.ts` hides controls; the server enforces the same rules. Change both together.
+- Family, invite and deletion calls that need a connection are in `src/data/family.ts`.
+- Signing out clears the phone. Deleting a family leaves blank removed caregiver rows so other phones clear themselves.
+- `.env.local` holds the keys. `SUPABASE_SECRET_KEY` is for `scripts/` only, never the app.
+
+## Next
+
+Before anyone outside the Supabase team can sign in: custom SMTP. Before store builds: Apple/Google sign-in,
+bundle IDs, https invite links (need a domain), privacy review.
+Then step 3: reminders/notifications, insights, paywall (one subscription layer across both stores),
 then native extras (Live Activities / Android ongoing notification, widgets, Watch, Siri, Quick Settings).
 Open decisions are listed in spec §18.
 
@@ -44,5 +58,8 @@ Open decisions are listed in spec §18.
 npm install
 npx expo start --clear   # scan QR with Expo Go
 npm run typecheck
-npm test
+npm test                  # includes the real server SQL, run in-process
+npm run lint
+npm run test:rls          # permission check on the hosted project (throwaway users)
+npm run dev:code -- <email>  # sign-in code without sending email
 ```

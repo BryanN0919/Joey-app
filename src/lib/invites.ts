@@ -30,6 +30,7 @@ export function familyErrorText(err: unknown): string {
   if (m.includes('already_member')) return "You're already in this family.";
   if (m.includes('last_full_caregiver')) return 'A family needs at least one caregiver with full access. Give someone else full access first.';
   if (m.includes('not_allowed')) return "You don't have permission to do that.";
+  if (m.includes('confirm_needed')) return 'Your family changed while you were deciding. Please try again.';
   if (m.includes('not_signed_in')) return 'Please sign in again.';
   return 'Something went wrong. Please try again.';
 }

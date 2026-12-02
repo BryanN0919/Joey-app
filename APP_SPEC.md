@@ -529,7 +529,11 @@ Suggested build order
 ---------------------------------------------------------------------
 ## 18. OPEN DECISIONS  [New v1.1]
 ---------------------------------------------------------------------
-- Backend: Supabase (recommended: relational data fits entries/reports well, SQL, portable) vs Firebase (more mature mobile SDKs, NoSQL).
+- DECIDED (step 2): Backend is Supabase.
+- DECIDED (step 2): Sign-in is required. Email one-time code first; Apple and Google later.
+- DECIDED (step 2): "Can log only" caregivers can edit and delete only their own entries.
+- DECIDED (step 2): Invites are single use and expire in 7 days; joining a second family never merges the two.
+- DECIDED (step 2): Signing out clears the phone. Deleting an account keeps a shared family if someone else has full access, otherwise deletes its data after a warning.
 - Minimum OS versions: iOS 17+ and Android 10+ proposed; confirm against your target users.
 - Should iOS-only features (Watch, Siri, StandBy, Lock Screen widgets) be in v1, or ship after the shared app?
 - Is Wear OS wanted at all?

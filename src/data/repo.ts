@@ -140,6 +140,15 @@ export async function getFamilies(db: SQLiteDatabase): Promise<FamilyLink[]> {
   return rows.map((r) => ({ ...r, active: r.active === 1 }));
 }
 
+/** Families that would be erased with this account, because nobody else has full access. */
+export async function soleFullFamilies(db: SQLiteDatabase): Promise<FamilyLink[]> {
+  const rows = await db.getAllAsync<{ family_id: string }>(
+    `SELECT s.family_id FROM sync_state s WHERE NOT EXISTS (SELECT 1 FROM caregivers o
+       WHERE o.family_id = s.family_id AND o.id != s.caregiver_id AND o.permission = 'full' AND o.deleted_at IS NULL AND o.account_id IS NOT NULL)`,
+  );
+  return (await getFamilies(db)).filter((f) => rows.some((r) => r.family_id === f.familyId));
+}
+
 /** Shows another family on this phone. Returns false if it (or its baby) hasn't been downloaded yet. */
 export async function switchFamily(db: SQLiteDatabase, familyId: string): Promise<boolean> {
   const target = (await getFamilies(db)).find((f) => f.familyId === familyId);
@@ -378,11 +387,11 @@ export async function clearTimer(db: SQLiteDatabase, babyId: string, type: Timer
 
 // ---------- danger zone ----------
 
+/** Clears this phone only. Units, clock and Night Mode belong to the phone, so they stay. */
 export async function deleteAllData(db: SQLiteDatabase) {
-  await db.execAsync('DELETE FROM entries; DELETE FROM active_timers; DELETE FROM babies; DELETE FROM caregivers; DELETE FROM families; DELETE FROM sync_state; DELETE FROM settings;');
+  await db.execAsync('DELETE FROM entries; DELETE FROM active_timers; DELETE FROM babies; DELETE FROM caregivers; DELETE FROM families; DELETE FROM sync_state;');
   notifyChange('entries');
   notifyChange('timers');
   notifyChange('babies');
   notifyChange('family');
-  notifyChange('settings');
 }

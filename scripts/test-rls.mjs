@@ -88,6 +88,19 @@ try {
     assert.equal(r.status, 403);
     assert.equal((await read(mom, 'invites?select=code_hash')).status, 403);
   });
+  await check('only full access can delete the family', async () =>
+    assert.equal((await rpc(nanny, 'delete_family', { p_family: fam })).data?.message, 'not_allowed'));
+  await check('deleting an account ends it, and the family keeps its entries', async () => {
+    const before = must(await read(mom, 'entries?select=id'), 'read').length;
+    must(await rpc(nanny, 'delete_account', {}), 'delete account');
+    assert.equal((await call(`/auth/v1/admin/users/${users[1]}`)).status, 404);
+    assert.equal(must(await read(mom, 'entries?select=id'), 'read').length, before);
+  });
+  await check('the last full-access caregiver must agree to delete the data', async () => {
+    assert.equal((await rpc(mom, 'delete_account', {})).data?.message, 'confirm_needed');
+    must(await rpc(mom, 'delete_family', { p_family: fam }), 'delete family');
+    assert.deepEqual(must(await read(gran, 'entries?select=id'), 'read'), []);
+  });
   if (hasPub) {
     await check('signed out: no reading, no functions', async () => {
       assert.equal((await call('/rest/v1/entries', { key: pub })).ok, false);
@@ -99,7 +112,10 @@ try {
   console.log('FAIL setup -', e.message);
 } finally {
   for (const id of families) must(await call(`/rest/v1/families?id=eq.${id}`, { method: 'DELETE' }), `clean up family ${id}`);
-  for (const id of users) must(await call(`/auth/v1/admin/users/${id}`, { method: 'DELETE' }), `clean up user ${id}`);
+  for (const id of users) {
+    const r = await call(`/auth/v1/admin/users/${id}`, { method: 'DELETE' });
+    if (r.status !== 404) must(r, `clean up user ${id}`); // 404: the test already deleted it
+  }
   console.log(`cleaned up ${users.length} users, ${families.length} families`);
 }
 console.log(`${passed} passed, ${failed} failed`);

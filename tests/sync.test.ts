@@ -243,3 +243,47 @@ test('family: joining a second family keeps both apart, and leaving it returns t
   assert.equal((await repo.getBaby(c.db))!.name, 'Leo');
   assert.equal((await repo.getFamilies(c.db)).length, 1);
 });
+
+const count = (p: Phone, t: string) => p.db.raw.prepare(`SELECT count(*) n FROM ${t}`).get().n;
+
+test('deletion: deleting the family needs full access, erases it, and clears every phone', async () => {
+  const { a, b, familyId, baby } = await family('log');
+  await wet(a, baby);
+  await a.sync();
+  await b.sync();
+  await wet(b, baby); // not sent yet
+  await assert.rejects(asUser(server, b.user, 'select public.delete_family($1)', [familyId]), /not_allowed/);
+  await asUser(server, a.user, 'select public.delete_family($1)', [familyId]);
+  for (const t of ['entries', 'babies', 'active_timers', 'invites'])
+    assert.equal((await server.query(`select 1 from public.${t} where family_id = $1`, [familyId])).rows.length, 0, t);
+  for (const p of [a, b]) {
+    await p.sync();
+    for (const t of ['families', 'caregivers', 'babies', 'entries', 'sync_state']) assert.equal(count(p, t), 0, t);
+  }
+});
+
+test('deletion: an account leaves its shared family without its name', async () => {
+  const { a, b, familyId, baby } = await family('full');
+  await wet(b, baby);
+  await b.sync();
+  assert.deepEqual(await repo.soleFullFamilies(b.db), []);
+  await asUser(server, b.user, 'select public.delete_account()');
+  assert.equal((await server.query('select 1 from auth.users where id = $1', [b.user])).rows.length, 0);
+  await a.sync();
+  assert.equal((await entries(a, baby))[0].createdBy, 'Former caregiver');
+  assert.deepEqual((await repo.getCaregivers(a.db, familyId)).map((g) => g.name), ['Mom']);
+  assert.equal((await repo.soleFullFamilies(a.db)).length, 1);
+});
+
+test('deletion: the last full-access caregiver must agree to erase the family', async () => {
+  const { a, b, familyId } = await family('log');
+  await a.sync();
+  assert.deepEqual((await repo.soleFullFamilies(a.db)).map((f) => [f.familyId, f.babyName]), [[familyId, 'Mia']]);
+  await assert.rejects(asUser(server, a.user, 'select public.delete_account()'), /confirm_needed/);
+  assert.equal((await server.query('select 1 from auth.users where id = $1', [a.user])).rows.length, 1);
+  await asUser(server, a.user, 'select public.delete_account($1)', [[familyId]]);
+  await b.sync();
+  assert.equal(await repo.getBaby(b.db), null);
+  await assert.rejects(asUser(server, null, 'select public.delete_account()'), /permission denied/);
+  await assert.rejects(asUser(server, b.user, 'select private.wipe_family($1)', [familyId]), /permission denied/);
+});
