@@ -16,6 +16,10 @@ it in the repo root next to this file. Screen IDs from the spec (S-HOME-01, S-LO
 - **Build step 1 is done**: the app shell. Setup, Home, Quick Add, Sleep/Breast/Bottle/Diaper
   log sheets (timer, manual, edit, delete), Timeline (list + 24h view), Sleep tab (age-based nap window),
   More (profile, units, 24h, Night Mode). Data is in on-device SQLite.
+- **All 14 log categories** are built (branch `logging-categories`, off `step-2-sync`). The newer ten share `src/components/log.tsx`
+  (`useLogForm`, `LogSheet`); choices are in `src/lib/options.ts`, health tips and dose checks in `src/lib/health.ts`.
+  Saved foods and medicines come from past entries, not their own tables. Growth is stored in metric (`src/lib/units.ts`).
+  Left for later: photos, milk stash, percentiles, medicine/follow-up reminders, milestone animation.
 - **Expo SDK 58**: the App Store / Play Store Expo Go is 58.0.5 (checked 2026-12-02). Expo Go runs one SDK at a
   time, so check the store version before changing SDK. Expo Go requires being logged in (`npx expo login` + the app).
   `overrides` in `package.json` pins reanimated/worklets to the SDK's versions; update them with the SDK.

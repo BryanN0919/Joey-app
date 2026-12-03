@@ -1,6 +1,6 @@
 // Timers are stored as start/end timestamps (never a running counter), so they
 // survive app restarts and will stay correct across devices once sync lands.
-import type { Segment, Side } from '../data/types';
+import type { ActivityData, Segment, Side } from '../data/types';
 
 export function isRunning(segments: Segment[]): boolean {
   return segments.some((s) => s.end === undefined);
@@ -53,3 +53,6 @@ export function lastUsedSide(segments: Segment[]): Side | null {
   if (!withSide.length) return null;
   return withSide.reduce((a, b) => (b.start >= a.start ? b : a)).side ?? null;
 }
+
+/** What an activity timer was started for. */
+export const timedActivity = (segments: Segment[]): ActivityData | undefined => segments.find((s) => s.activity)?.activity;

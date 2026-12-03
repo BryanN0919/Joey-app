@@ -1,6 +1,20 @@
 // Shapes match spec §15 (Data model). Times are epoch milliseconds.
 
-export type EntryType = 'sleep' | 'breast' | 'bottle' | 'diaper';
+export type EntryType =
+  | 'sleep'
+  | 'breast'
+  | 'bottle'
+  | 'solids'
+  | 'pump'
+  | 'diaper'
+  | 'growth'
+  | 'medicine'
+  | 'temperature'
+  | 'symptom'
+  | 'doctor'
+  | 'activity'
+  | 'note'
+  | 'milestone';
 export type Side = 'left' | 'right';
 
 export type SleepData = {
@@ -34,11 +48,74 @@ export type DiaperData = {
   blowout?: boolean;
 };
 
+export type AllergySymptom = 'rash' | 'hives' | 'vomiting' | 'swelling' | 'other';
+export type Severity = '1' | '2' | '3';
+
+export type SolidFood = {
+  name: string;
+  amount?: 'taste' | 'some' | 'lots';
+  reaction?: 'loved' | 'liked' | 'disliked' | 'refused';
+  allergic?: boolean;
+  symptoms?: AllergySymptom[];
+  severity?: Severity;
+  /** Worked out when the meal is saved. */
+  firstTime?: boolean;
+};
+export type SolidsData = { meal?: 'breakfast' | 'lunch' | 'dinner' | 'snack'; foods: SolidFood[] };
+
+export type PumpData = {
+  leftAmount: number;
+  rightAmount: number;
+  unit: 'oz' | 'ml';
+  destination?: 'fed' | 'fridge' | 'freezer';
+};
+
+/** Always metric; shown in the units from settings. */
+export type GrowthData = { weightKg?: number; lengthCm?: number; headCm?: number; measuredAt?: 'home' | 'doctor' };
+
+/** The list of saved medicines comes from past entries, so there is no separate table to sync. */
+export type MedicineData = {
+  name: string;
+  dose: number;
+  unit: 'ml' | 'mg' | 'drops' | 'tablet' | 'IU';
+  /** Shortest time between doses, as entered by the family from the label or their doctor. */
+  minHours?: number;
+};
+
+export type TemperatureData = { value: number; unit: 'F' | 'C'; method?: 'forehead' | 'ear' | 'armpit' | 'rectal' | 'oral' };
+
+export type SymptomData = { symptoms: string[]; severity?: Severity };
+
+export type DoctorData = {
+  visitType: 'well' | 'sick' | 'specialist' | 'er';
+  provider?: string;
+  vaccines?: string[];
+  followUpDate?: string; // YYYY-MM-DD
+};
+
+export type ActivityKind = 'tummy' | 'bath' | 'play' | 'outdoors' | 'reading' | 'skin' | 'screenfree' | 'custom';
+export type ActivityData = { activity: ActivityKind; customName?: string };
+
+export type NoteData = { tag?: string };
+
+export type MilestoneCategory = 'motor' | 'social' | 'language' | 'cognitive';
+export type MilestoneData = { name: string; category: MilestoneCategory };
+
 export type EntryDataMap = {
   sleep: SleepData;
   breast: BreastData;
   bottle: BottleData;
+  solids: SolidsData;
+  pump: PumpData;
   diaper: DiaperData;
+  growth: GrowthData;
+  medicine: MedicineData;
+  temperature: TemperatureData;
+  symptom: SymptomData;
+  doctor: DoctorData;
+  activity: ActivityData;
+  note: NoteData;
+  milestone: MilestoneData;
 };
 
 export type Entry<T extends EntryType = EntryType> = {
@@ -61,9 +138,10 @@ export type Entry<T extends EntryType = EntryType> = {
 
 export type AnyEntry = { [K in EntryType]: Entry<K> }[EntryType];
 
-export type Segment = { side?: Side; start: number; end?: number };
+/** `activity` is on the first segment of an activity timer, so every phone knows what is being timed. */
+export type Segment = { side?: Side; activity?: ActivityData; start: number; end?: number };
 
-export type TimerType = 'sleep' | 'breast';
+export type TimerType = 'sleep' | 'breast' | 'pump' | 'activity';
 
 export type ActiveTimer = {
   id: string;
@@ -107,8 +185,13 @@ export type FamilyLink = { familyId: string; babyName: string | null; active: bo
 
 export type Settings = {
   units: 'oz' | 'ml';
+  weight: 'lb' | 'kg';
+  length: 'in' | 'cm';
+  temperature: 'F' | 'C';
   use24h: boolean;
   /** Light or dark; 'system' follows the phone. Night Mode overrides it. */
   appearance: 'system' | 'light' | 'dark';
   nightMode: boolean;
 };
+
+export type Units = Pick<Settings, 'units' | 'weight' | 'length' | 'temperature'>;

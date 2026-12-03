@@ -6,7 +6,8 @@ import { useApp, useMe } from '@/data/AppState';
 import { stopSleep, undoStopSleep } from '@/data/actions';
 import { useNow } from '@/data/hooks';
 import { canLog } from '@/lib/permissions';
-import { elapsed, isRunning, runningSide } from '@/lib/timer';
+import { activityLabel } from '@/lib/options';
+import { elapsed, isRunning, runningSide, timedActivity } from '@/lib/timer';
 import { formatTimer } from '@/lib/time';
 import { useTheme } from '@/theme/theme';
 import { Icon } from './Icon';
@@ -25,10 +26,10 @@ export function TimerPill({ bottom }: { bottom: number }) {
   const toast = useToast();
   const now = useNow();
 
-  const timer = timers.find((t) => t.type === 'breast') ?? timers.find((t) => t.type === 'sleep');
+  const timer = (['breast', 'pump', 'activity', 'sleep'] as const).map((type) => timers.find((t) => t.type === type)).find(Boolean);
   if (!timer) return null;
 
-  const key = timer.type === 'sleep' ? 'sleep' : 'breast';
+  const key = timer.type;
   const k = cat(key);
   const running = isRunning(timer.segments);
   const side = runningSide(timer.segments);
@@ -37,14 +38,16 @@ export function TimerPill({ bottom }: { bottom: number }) {
       ? running
         ? 'Sleeping'
         : 'Sleep paused'
-      : running
-        ? `Feeding · ${side === 'left' ? 'Left' : 'Right'}`
-        : 'Feed paused';
+      : timer.type === 'breast'
+        ? running
+          ? `Feeding · ${side === 'left' ? 'Left' : 'Right'}`
+          : 'Feed paused'
+        : `${timer.type === 'pump' ? 'Pumping' : activityLabel(timedActivity(timer.segments))}${running ? '' : ' · paused'}`;
 
   const onStop = async () => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    if (timer.type === 'breast') {
-      router.push('/log/breast');
+    if (timer.type !== 'sleep') {
+      router.push(`/log/${timer.type}`); // finished on its own sheet
       return;
     }
     const snapshot = timer;
@@ -77,7 +80,7 @@ export function TimerPill({ bottom }: { bottom: number }) {
           accessibilityRole="button"
           accessibilityLabel={`${label}, ${formatTimer(elapsed(timer.segments, now))}.${mayLog ? ' Open timer' : ''}`}
           disabled={!mayLog}
-          onPress={() => router.push(timer.type === 'sleep' ? '/log/sleep' : '/log/breast')}
+          onPress={() => router.push(`/log/${timer.type}`)}
           style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56 }}
         >
           <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: k.tile, alignItems: 'center', justifyContent: 'center' }}>
@@ -95,7 +98,7 @@ export function TimerPill({ bottom }: { bottom: number }) {
         {mayLog ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={timer.type === 'sleep' ? 'Stop sleep and save' : 'Finish feed'}
+            accessibilityLabel={timer.type === 'sleep' ? 'Stop sleep and save' : `Finish ${k.label.toLowerCase()}`}
             onPress={onStop}
             style={({ pressed }) => ({
               minHeight: 48,

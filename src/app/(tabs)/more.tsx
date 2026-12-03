@@ -158,13 +158,46 @@ export default function More() {
       <SectionLabel>Preferences</SectionLabel>
       <Card style={{ gap: 12 }}>
         <View style={{ gap: 8 }}>
-          <T size={15}>Units</T>
+          <T size={15}>Milk amounts</T>
           <Segmented
             value={settings.units}
             onChange={(v) => setSetting(db, 'units', v)}
             options={[
               { value: 'oz', label: 'oz' },
               { value: 'ml', label: 'ml' },
+            ]}
+          />
+        </View>
+        <View style={{ gap: 8 }}>
+          <T size={15}>Weight</T>
+          <Segmented
+            value={settings.weight}
+            onChange={(v) => setSetting(db, 'weight', v)}
+            options={[
+              { value: 'lb', label: 'lb + oz' },
+              { value: 'kg', label: 'kg' },
+            ]}
+          />
+        </View>
+        <View style={{ gap: 8 }}>
+          <T size={15}>Length</T>
+          <Segmented
+            value={settings.length}
+            onChange={(v) => setSetting(db, 'length', v)}
+            options={[
+              { value: 'in', label: 'in' },
+              { value: 'cm', label: 'cm' },
+            ]}
+          />
+        </View>
+        <View style={{ gap: 8 }}>
+          <T size={15}>Temperature</T>
+          <Segmented
+            value={settings.temperature}
+            onChange={(v) => setSetting(db, 'temperature', v)}
+            options={[
+              { value: 'F', label: '°F' },
+              { value: 'C', label: '°C' },
             ]}
           />
         </View>

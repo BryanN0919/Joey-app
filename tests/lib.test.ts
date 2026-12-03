@@ -77,6 +77,8 @@ test('units', () => {
   assert.equal(formatAmount(118.3, 'ml'), '118 ml');
 });
 
+const US = { units: 'oz', weight: 'lb', length: 'in', temperature: 'F' } as const;
+
 function entry(p: Partial<AnyEntry> & Pick<AnyEntry, 'type' | 'startTime' | 'data'>): AnyEntry {
   return {
     id: Math.random().toString(36),
@@ -111,6 +113,6 @@ test('day summary', () => {
   assert.equal(s.bottleAmount, 3.5);
   assert.equal(s.wet, 2);
   assert.equal(s.dirty, 1);
-  assert.equal(describeEntry(entries[3], 'oz').title, 'Breastfeed · 12m');
-  assert.equal(describeEntry(entries[2], 'oz').title, 'Bottle · 3.5 oz');
+  assert.equal(describeEntry(entries[3], US).title, 'Breastfeed · 12m');
+  assert.equal(describeEntry(entries[2], US).title, 'Bottle · 3.5 oz');
 });

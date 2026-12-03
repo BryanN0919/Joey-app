@@ -84,6 +84,16 @@ function AppStack() {
           <Stack.Screen name="log/breast" options={sheet} />
           <Stack.Screen name="log/bottle" options={sheet} />
           <Stack.Screen name="log/diaper" options={sheet} />
+          <Stack.Screen name="log/solids" options={sheet} />
+          <Stack.Screen name="log/pump" options={sheet} />
+          <Stack.Screen name="log/growth" options={sheet} />
+          <Stack.Screen name="log/medicine" options={sheet} />
+          <Stack.Screen name="log/temperature" options={sheet} />
+          <Stack.Screen name="log/symptom" options={sheet} />
+          <Stack.Screen name="log/doctor" options={sheet} />
+          <Stack.Screen name="log/activity" options={sheet} />
+          <Stack.Screen name="log/note" options={sheet} />
+          <Stack.Screen name="log/milestone" options={sheet} />
         </Stack.Protected>
         <Stack.Protected guard={stage === 'welcome'} redirectTo={start}>
           <Stack.Screen name="(auth)" />

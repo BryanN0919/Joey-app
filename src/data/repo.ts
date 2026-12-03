@@ -1,7 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { randomUUID } from 'expo-crypto';
 import { notifyChange } from './events';
-import type { ActiveTimer, AnyEntry, Baby, Caregiver, EntryDataMap, EntryType, FamilyLink, Me, Segment, Settings, TimerType } from './types';
+import type { ActiveTimer, AnyEntry, Baby, Caregiver, Entry, EntryDataMap, EntryType, FamilyLink, Me, Segment, Settings, TimerType } from './types';
 
 // ---------- rows ----------
 
@@ -51,7 +51,7 @@ function toEntry(r: EntryRow): AnyEntry {
 
 // ---------- settings ----------
 
-export const DEFAULT_SETTINGS: Settings = { units: 'oz', use24h: false, appearance: 'system', nightMode: false };
+export const DEFAULT_SETTINGS: Settings = { units: 'oz', weight: 'lb', length: 'in', temperature: 'F', use24h: false, appearance: 'system', nightMode: false };
 
 export async function getSettings(db: SQLiteDatabase): Promise<Settings> {
   const rows = await db.getAllAsync<{ key: string; value: string }>('SELECT key, value FROM settings');
@@ -315,6 +315,16 @@ export async function lastEntryOfTypes(db: SQLiteDatabase, babyId: string, types
     ...types,
   );
   return r ? toEntry(r) : null;
+}
+
+/** Everything logged of one type, newest first. Used for saved foods and medicines, last doses and reached milestones. */
+export async function entriesOfType<T extends EntryType>(db: SQLiteDatabase, babyId: string, type: T): Promise<Entry<T>[]> {
+  const rows = await db.getAllAsync<EntryRow>(
+    `${ENTRY} WHERE e.baby_id = ? AND e.type = ? AND e.deleted_at IS NULL ORDER BY e.start_time DESC`,
+    babyId,
+    type,
+  );
+  return rows.map(toEntry) as unknown as Entry<T>[];
 }
 
 export async function sleepOverlaps(db: SQLiteDatabase, babyId: string, start: number, end: number, excludeId?: string) {

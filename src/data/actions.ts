@@ -2,7 +2,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { suggestSleepKind } from '@/lib/sleep';
 import { elapsed, firstStart, isRunning, lastEnd, lastUsedSide } from '@/lib/timer';
 import { addEntry, clearTimer, deleteEntry, ensureFamily, getBaby, saveBaby, saveTimer } from './repo';
-import type { ActiveTimer, BreastData, SleepData } from './types';
+import type { ActiveTimer, ActivityData, BreastData, PumpData, SleepData } from './types';
 
 /** First-run setup. Saving again updates the same baby instead of adding a second one. */
 export async function setUpBaby(db: SQLiteDatabase, myName: string, accountId: string | null, baby: { name: string; birthDate: string }) {
@@ -62,5 +62,23 @@ export async function saveBreastTimer(
     by,
   );
   await clearTimer(db, timer.babyId, 'breast');
+  return id;
+}
+
+/** Turns a pump or activity timer into an entry, reusing the timer's id so two phones make one entry. */
+export async function finishTimer(
+  db: SQLiteDatabase,
+  timer: ActiveTimer,
+  by: string,
+  what: { type: 'pump'; data: PumpData } | { type: 'activity'; data: ActivityData },
+  notes?: string,
+): Promise<string> {
+  const now = Date.now();
+  const id = await addEntry(
+    db,
+    { id: timer.id, babyId: timer.babyId, startTime: firstStart(timer.segments) ?? now, endTime: lastEnd(timer.segments, now), notes, ...what },
+    by,
+  );
+  await clearTimer(db, timer.babyId, what.type);
   return id;
 }

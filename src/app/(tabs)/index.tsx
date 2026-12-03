@@ -12,7 +12,7 @@ import { useLiveQuery, useNow } from '@/data/hooks';
 import { usePendingInvite } from '@/data/pendingInvite';
 import { syncText, useSync } from '@/data/sync/SyncProvider';
 import { addEntry, deleteEntry, entriesBetween, lastEntryOfTypes, setSetting } from '@/data/repo';
-import type { AnyEntry } from '@/data/types';
+import type { AnyEntry, Units } from '@/data/types';
 import { canLog } from '@/lib/permissions';
 import { nextNapWindow } from '@/lib/sleep';
 import { describeEntry, formatAmount, summarizeDay } from '@/lib/summary';
@@ -27,7 +27,7 @@ export default function Home() {
   const router = useRouter();
   const toast = useToast();
   const baby = useBaby();
-  const { settings, timer } = useApp();
+  const { settings, timer, timers } = useApp();
   const { c, cat, dark } = useTheme();
   const now = useNow(1000);
   const dayStart = startOfDay(now);
@@ -42,6 +42,9 @@ export default function Home() {
   const lastFeed = useLiveQuery((d) => lastEntryOfTypes(d, baby.id, ['breast', 'bottle']), ['entries'], [baby.id]);
   const lastBreast = useLiveQuery((d) => lastEntryOfTypes(d, baby.id, ['breast']), ['entries'], [baby.id]);
   const lastDiaper = useLiveQuery((d) => lastEntryOfTypes(d, baby.id, ['diaper']), ['entries'], [baby.id]);
+
+  const lastPump = useLiveQuery((d) => lastEntryOfTypes(d, baby.id, ['pump']), ['entries'], [baby.id]);
+  const pumping = lastPump && now - lastPump.startTime < 7 * DAY; // only families who pump see the card
 
   const sleepTimer = timer('sleep');
   const breastTimer = timer('breast');
@@ -72,7 +75,7 @@ export default function Home() {
   const firstDay = lastFeed === null && lastSleep === null && lastDiaper === null && !asleep;
 
   return (
-    <Screen bottomPad={asleep || breastTimer ? 200 : 120}>
+    <Screen bottomPad={timers.length ? 200 : 120}>
       {/* Header */}
       <Row style={{ justifyContent: 'space-between' }}>
         <Pressable accessibilityRole="button" accessibilityLabel={`${baby.name}, ${formatAge(baby.birthDate, now)}. Edit profile`} onPress={() => router.navigate('/more')} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 }}>
@@ -129,7 +132,7 @@ export default function Home() {
           icon="breast"
           label={breastTimer ? 'Feeding now' : 'Last feed'}
           value={breastTimer ? formatDuration(elapsed(breastTimer.segments, now)) : lastFeed ? formatAgo(lastFeed.endTime ?? lastFeed.startTime, now) : '—'}
-          detail={breastTimer ? `${runningSide(breastTimer.segments) === 'right' ? 'Right' : 'Left'} side` : lastFeed ? shortFeed(lastFeed, settings.units) : 'No feeds yet'}
+          detail={breastTimer ? `${runningSide(breastTimer.segments) === 'right' ? 'Right' : 'Left'} side` : lastFeed ? shortFeed(lastFeed, settings) : 'No feeds yet'}
           chip={!breastTimer && nextSide ? `Next side: ${nextSide}` : undefined}
           onPress={() => !mayLog ? router.navigate('/timeline') : router.push(lastFeed?.type === 'bottle' && !breastTimer ? '/log/bottle' : '/log/breast')}
         />
@@ -138,10 +141,23 @@ export default function Home() {
           icon="diaper"
           label="Last diaper"
           value={lastDiaper ? formatAgo(lastDiaper.startTime, now) : '—'}
-          detail={lastDiaper ? `${describeEntry(lastDiaper, settings.units).title.replace(' diaper', '')} · by ${lastDiaper.createdBy}` : 'None yet'}
+          detail={lastDiaper ? `${describeEntry(lastDiaper, settings).title.replace(' diaper', '')} · by ${lastDiaper.createdBy}` : 'None yet'}
           onPress={() => (mayLog ? router.push('/log/diaper') : router.navigate('/timeline'))}
         />
       </View>
+
+      {pumping ? (
+        <Row>
+          <SinceCard
+            k="pump"
+            icon="pump"
+            label="Last pump"
+            value={formatAgo(lastPump.endTime ?? lastPump.startTime, now)}
+            detail={describeEntry(lastPump, settings).title}
+            onPress={() => (mayLog ? router.push('/log/pump') : router.navigate('/timeline'))}
+          />
+        </Row>
+      ) : null}
 
       {firstDay && mayLog ? (
         <Card>
@@ -226,13 +242,13 @@ export default function Home() {
   );
 }
 
-function shortFeed(e: AnyEntry, unit: 'oz' | 'ml') {
+function shortFeed(e: AnyEntry, units: Units) {
   if (e.type === 'breast') {
     const side = e.data.lastSide === 'left' ? 'Left' : 'Right';
     const mins = Math.round((e.data.lastSide === 'left' ? e.data.leftSeconds : e.data.rightSeconds) / 60);
     return `Breast · ${side} ${mins}m`;
   }
-  return describeEntry(e, unit).title;
+  return describeEntry(e, units).title;
 }
 
 function SinceCard({ k, icon, label, value, detail, chip, onPress }: { k: CategoryKey; icon: IconName; label: string; value: string; detail: string; chip?: string; onPress: () => void }) {

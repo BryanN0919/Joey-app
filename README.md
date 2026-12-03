@@ -23,14 +23,20 @@ real logging saved on the phone, plus accounts, sync and caregiver sharing throu
 | --- | --- |
 | S-ONB-04 (short) | First-run setup: baby's name, birth date, your name |
 | S-HOME-01 | Awake/asleep counter with one-tap Start/Stop sleep, last feed (with next side), last diaper, age-based nap window, today's totals, 24h bar, quick log (incl. one-tap wet diaper with Undo), Night Mode toggle |
-| S-HOME-02 | Quick Add sheet: most used, all 14 categories (4 are live, the rest say "Soon"), "Add past entry" |
+| S-HOME-02 | Quick Add sheet: most used, all 14 categories, "Add past entry" |
 | S-LOG-SLEEP | Timer (start, pause/resume, edit start time, stop & save, discard) and manual mode with overlap warning; nap/night auto-suggested; where, how they fell asleep, mood |
 | S-LOG-BREAST | Left/right timers (switching pauses the other), last side + suggested side, totals, manual mode, latch |
 | S-LOG-BOTTLE | Big stepper, quick chips, oz/ml (converts), formula/breast milk/mixed, leftover → consumed |
 | S-LOG-DIAPER | Wet/dirty/both/dry, color swatches with the "contact your pediatrician" tip for red/black/white, consistency, size, rash/cream/blowout |
+| S-LOG-SOLIDS | Several foods per meal, amount, reaction, allergic reaction with symptoms, "First time trying" |
+| S-LOG-PUMP | Timer or manual, left/right amounts, where the milk went |
+| S-LOG-GROWTH / TEMP / SYMPTOM | Weight, length, head; temperature with an age-based tip; symptoms and severity |
+| S-LOG-MED | Saved medicines, last dose and "not before" time across all caregivers, warning when too soon |
+| S-LOG-DOCTOR | Visit type, provider, vaccines, follow-up date, shortcut to measurements |
+| S-LOG-ACTIVITY / NOTE / MILESTONE | Activity timer or manual; tagged notes; milestone list or your own |
 | S-TL-01 | Day view with ← → and date picker, totals, filters, list or 24-hour bar view; tap to edit, long-press to delete (with Undo) |
 | S-SLEEP-01 | Next nap window ("Why this time?"), awake/asleep, today's naps + estimated rest of day, last night, typical for age |
-| More | Baby profile, your name, oz/ml, 24-hour time, Night Mode, sign out, delete all data, delete account |
+| More | Baby profile, your name, units, 24-hour time, Night Mode, sign out, delete all data, delete account |
 | S-ONB-02/03/03b/10 | Welcome, email-code sign-in, accept an invite |
 | S-FAM-01/03/04 | Caregivers, invites, permissions (full / log only / view only), switch family |
 
@@ -44,7 +50,7 @@ Timers are stored as start/stop timestamps, so they keep counting if the app is 
 ```
 src/app/                 routes (each file = a screen)
   (tabs)/                Home, Timeline, [+], Sleep, More
-  log/                   sleep, breast, bottle, diaper sheets
+  log/                   one sheet per category (14)
   (auth)/, family/       sign-in, caregivers and invites
   quick-add.tsx, setup.tsx, join.tsx
 src/components/          shared UI (cards, chips, sheet, icons, timer pill, toast, pickers)
@@ -72,7 +78,7 @@ npx expo start      # dev server
 
 - Apple and Google sign-in; https invite links (need a domain and store builds)
 - Custom SMTP: until it's set up, sign-in emails only reach members of the Supabase team
-- Other categories: solids, pumping, growth, medicine, temperature, symptom, doctor, activity, note, milestone
+- Photos on entries, milk stash, growth percentiles and charts, medicine and follow-up reminders, milestone animation
 - Reminders and notifications, insights and reports, paywall
 - Native extras: Live Activities / ongoing timer notification, widgets, Watch, Siri, Quick Settings tiles
 - Before store builds: register the app ID `app.joeytracker.mobile` with Apple and Google.

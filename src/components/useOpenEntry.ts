@@ -16,7 +16,7 @@ export function useOpenEntry() {
       router.push({ pathname: `/log/${e.type}`, params: { id: e.id } });
       return;
     }
-    const d = describeEntry(e, settings.units);
-    Alert.alert(d.title, [formatClock(e.startTime, settings.use24h), d.detail, e.notes, `Logged by ${e.createdBy}`].filter(Boolean).join('\n'));
+    const d = describeEntry(e, settings);
+    Alert.alert(d.title, [formatClock(e.startTime, settings.use24h), d.detail, e.notes && d.detail.includes(e.notes) ? null : e.notes, `Logged by ${e.createdBy}`].filter(Boolean).join('\n'));
   };
 }

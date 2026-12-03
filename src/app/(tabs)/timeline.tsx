@@ -18,12 +18,12 @@ import { useTheme } from '@/theme/theme';
 const FILTERS: { key: string; label: string; types: EntryType[] | null }[] = [
   { key: 'all', label: 'All', types: null },
   { key: 'sleep', label: 'Sleep', types: ['sleep'] },
-  { key: 'feeding', label: 'Feeding', types: ['breast', 'bottle'] },
+  { key: 'feeding', label: 'Feeding', types: ['breast', 'bottle', 'solids'] },
   { key: 'diaper', label: 'Diaper', types: ['diaper'] },
-  { key: 'pump', label: 'Pump', types: [] },
-  { key: 'health', label: 'Health', types: [] },
-  { key: 'activity', label: 'Activity', types: [] },
-  { key: 'notes', label: 'Notes', types: [] },
+  { key: 'pump', label: 'Pump', types: ['pump'] },
+  { key: 'health', label: 'Health', types: ['growth', 'medicine', 'temperature', 'symptom', 'doctor'] },
+  { key: 'activity', label: 'Activity', types: ['activity'] },
+  { key: 'notes', label: 'Notes', types: ['note', 'milestone'] },
 ];
 
 /** S-TL-01 Timeline — Day View (list + 24h bars). */
@@ -49,10 +49,10 @@ export default function Timeline() {
   const open = useOpenEntry();
   const remove = async (e: AnyEntry) => {
     await deleteEntry(db, e.id);
-    toast({ text: `${describeEntry(e, settings.units).title} deleted`, actionLabel: 'Undo', onAction: () => restoreEntry(db, e.id) });
+    toast({ text: `${describeEntry(e, settings).title} deleted`, actionLabel: 'Undo', onAction: () => restoreEntry(db, e.id) });
   };
   const menu = (e: AnyEntry) =>
-    Alert.alert(describeEntry(e, settings.units).title, formatClock(e.startTime, settings.use24h), [
+    Alert.alert(describeEntry(e, settings).title, formatClock(e.startTime, settings.use24h), [
       { text: 'Edit', onPress: () => open(e) },
       { text: 'Delete', style: 'destructive', onPress: () => remove(e) },
       { text: 'Cancel', style: 'cancel' },
@@ -140,7 +140,7 @@ export default function Timeline() {
       {shown.length === 0 ? (
         <Card style={{ alignItems: 'center', gap: 6, paddingVertical: 28 }}>
           <T size={17} weight="800">
-            {f.types && f.types.length === 0 ? `${f.label} logging is coming soon` : 'Nothing logged'}
+            Nothing logged
           </T>
           <T size={14} muted style={{ textAlign: 'center' }}>
             {day === today && canLog(me) ? 'Use the + button to add your first entry today.' : 'Nothing was logged on this day.'}
@@ -149,7 +149,7 @@ export default function Timeline() {
       ) : view === 'list' ? (
         <View style={{ gap: 8 }}>
           {shown.map((e) => {
-            const d = describeEntry(e, settings.units);
+            const d = describeEntry(e, settings);
             const k = cat(e.type);
             return (
               <Pressable
@@ -222,7 +222,7 @@ function SumTile({ k, label, value }: { k: 'sleep' | 'breast' | 'diaper'; label:
   );
 }
 
-/** 24-hour vertical view: sleep as blocks, feeds and diapers as markers. */
+/** 24-hour vertical view: sleep as blocks, then markers for feeds, diapers and everything else. */
 function DayColumn({ entries, day, now, use24h, onOpen }: { entries: AnyEntry[]; day: number; now: number; use24h: boolean; onOpen: (e: AnyEntry) => void }) {
   const { c, cat } = useTheme();
   const H = 30; // px per hour
@@ -253,7 +253,7 @@ function DayColumn({ entries, day, now, use24h, onOpen }: { entries: AnyEntry[];
               <Pressable key={e.id} accessibilityRole="button" accessibilityLabel={`Sleep from ${formatClock(e.startTime, use24h)}`} onPress={() => onOpen(e)} style={{ position: 'absolute', left: 8, width: '45%', top, height: h, borderRadius: 8, backgroundColor: k.tile, borderWidth: 1, borderColor: k.icon }} />
             );
           }
-          const left = e.type === 'diaper' ? '78%' : '58%';
+          const left = e.type === 'diaper' ? '74%' : e.type === 'breast' || e.type === 'bottle' || e.type === 'solids' ? '58%' : '90%';
           return (
             <Pressable key={e.id} accessibilityRole="button" accessibilityLabel={`${k.label} at ${formatClock(e.startTime, use24h)}`} onPress={() => onOpen(e)} hitSlop={8} style={{ position: 'absolute', left, top: y(e.startTime) - 7, width: 14, height: 14, borderRadius: 7, backgroundColor: k.icon }} />
           );
