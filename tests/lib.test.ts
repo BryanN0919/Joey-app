@@ -116,3 +116,11 @@ test('day summary', () => {
   assert.equal(describeEntry(entries[3], US).title, 'Breastfeed · 12m');
   assert.equal(describeEntry(entries[2], US).title, 'Bottle · 3.5 oz');
 });
+
+test('start-up without a session: offline keeps you in, a dead session asks you to sign in again', async () => {
+  const { rememberedAccount } = await import('../src/lib/stage');
+  const me = { id: 'u1' };
+  assert.deepEqual(rememberedAccount(me, true), { account: me, ended: false }); // expired, offline
+  assert.deepEqual(rememberedAccount(me, false), { account: null, ended: true }); // gone
+  assert.deepEqual(rememberedAccount(null, false), { account: null, ended: false }); // never signed in
+});

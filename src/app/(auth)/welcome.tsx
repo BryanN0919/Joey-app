@@ -2,7 +2,8 @@ import { Image, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button } from '@/components/ui';
+import { Button, T } from '@/components/ui';
+import { useAuth } from '@/data/auth/AuthProvider';
 import { cancelInvitePrompt, setPendingInvite } from '@/data/pendingInvite';
 import { useTheme } from '@/theme/theme';
 
@@ -18,7 +19,8 @@ const ART = {
 export default function Welcome() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { dark } = useTheme();
+  const { dark, c } = useTheme();
+  const { ended } = useAuth();
   const { width, height } = useWindowDimensions();
   const art = dark ? ART.dark : ART.light;
   return (
@@ -33,8 +35,13 @@ export default function Welcome() {
         style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }}
       />
       <View style={{ flex: 1, justifyContent: 'flex-end', gap: 6, paddingHorizontal: 24, paddingBottom: Math.max(insets.bottom, 12) }}>
+        {ended ? (
+          <View accessibilityRole="alert" style={{ backgroundColor: c.surface, borderRadius: 16, padding: 14, marginBottom: 6 }}>
+            <T size={15}>{"You've been signed out. Sign in with the same email to keep everything on this phone and sync again."}</T>
+          </View>
+        ) : null}
         <Button
-          label="Get started"
+          label={ended ? 'Sign in again' : 'Get started'}
           big
           color={art.button}
           textColor={art.onButton}

@@ -1,11 +1,16 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AppState as Native } from 'react-native';
-import { supabase } from '../supabase';
+import { rememberedAccount } from '@/lib/stage';
+import { hasStoredSession, supabase } from '../supabase';
 
 type Account = { id: string; email: string | null };
 type Auth = {
   /** undefined while loading, null when signed out. */
   account: Account | null | undefined;
+  /** The session ended without signing out here (for example its token stopped working). This phone's data is kept. */
+  ended: boolean;
+  /** For sync: the server has no session for this phone, so ask the person to sign in again. */
+  sessionEnded: () => void;
   signOut: () => Promise<void>;
 };
 
@@ -14,7 +19,7 @@ const KEY = 'joey.account';
 
 // Remembered separately from the session: offline with an expired token, Supabase reports no
 // session, but the person hasn't signed out and must still be able to open Joey and log.
-function remembered(): Account | null {
+function readRemembered(): Account | null {
   try {
     return JSON.parse(localStorage.getItem(KEY) ?? 'null');
   } catch {
@@ -24,6 +29,7 @@ function remembered(): Account | null {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [account, setAccount] = useState<Account | null | undefined>(undefined);
+  const [ended, setEnded] = useState(false);
 
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
@@ -31,11 +37,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const next = { id: session.user.id, email: session.user.email ?? null };
         localStorage.setItem(KEY, JSON.stringify(next));
         setAccount((prev) => (prev?.id === next.id && prev.email === next.email ? prev : next));
+        setEnded(false);
       } else if (event === 'SIGNED_OUT') {
         localStorage.removeItem(KEY);
         setAccount(null);
       } else {
-        setAccount(remembered());
+        // Supabase may have dropped a dead session while starting, before this listener existed.
+        const r = rememberedAccount(readRemembered(), hasStoredSession());
+        setAccount(r.account);
+        setEnded(r.ended);
       }
     });
     // Refresh tokens only while Joey is on screen.
@@ -52,14 +62,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value = useMemo<Auth>(
     () => ({
       account,
+      ended,
+      sessionEnded: () => {
+        if (hasStoredSession()) return; // only expired: it refreshes once there's a connection
+        setAccount(null);
+        setEnded(true);
+      },
       signOut: async () => {
         // 'local' signs out this phone only, not the person's other devices.
         await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
         localStorage.removeItem(KEY);
         setAccount(null);
+        setEnded(false);
       },
     }),
-    [account],
+    [account, ended],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

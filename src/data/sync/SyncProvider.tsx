@@ -31,7 +31,7 @@ const AFTER_WRITE_MS = 1500;
 
 export function SyncProvider({ children }: { children: ReactNode }) {
   const db = useSQLiteContext();
-  const { account, signOut } = useAuth();
+  const { account, signOut, sessionEnded } = useAuth();
   const { me, baby } = useApp();
   const accountId = account?.id ?? null;
   // Data from before accounts, or another account's data: upload and download nothing.
@@ -64,7 +64,11 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     try {
       const { data, error } = await supabase.auth.getSession();
       if (error) throw error;
-      if (data.session?.user.id !== id) throw new Error('no_session');
+      if (!data.session) {
+        sessionEnded(); // shows Welcome when the session is really gone; data stays on the phone
+        throw new Error('no_session');
+      }
+      if (data.session.user.id !== id) throw new Error('no_session');
       await syncOnce(db, supabaseApi, id);
       failures.current = 0;
       setFoundBaby(!!(await getBaby(db)));
@@ -80,7 +84,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     } finally {
       if (again.current) schedule(0);
     }
-  }, [db, schedule]);
+  }, [db, schedule, sessionEnded]);
 
   useEffect(() => {
     // One round at a time; a request during a round queues another.

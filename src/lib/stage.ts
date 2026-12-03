@@ -27,3 +27,12 @@ export const STAGE_START: Record<Stage, string> = {
   'other-account': '/other-account',
   home: '/',
 };
+
+/**
+ * Who is signed in when Supabase reports no session at start-up. With a stored session it is only
+ * expired (offline), so Joey keeps working. With none, it ended: sign in again, keeping the phone's data.
+ */
+export function rememberedAccount<A>(remembered: A | null, sessionStored: boolean): { account: A | null; ended: boolean } {
+  if (!remembered) return { account: null, ended: false };
+  return sessionStored ? { account: remembered, ended: false } : { account: null, ended: true };
+}
