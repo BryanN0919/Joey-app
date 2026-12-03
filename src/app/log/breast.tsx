@@ -3,6 +3,7 @@ import { Alert, Pressable, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import * as Haptics from 'expo-haptics';
+import { SheetBaby } from '@/components/BabyPicker';
 import { TimeField } from '@/components/TimeField';
 import { useToast } from '@/components/Toast';
 import { Button, Card, ChipGroup, LoggedBy, NotesField, Row, Segmented, SectionLabel, Sheet, Stepper, T } from '@/components/ui';
@@ -128,6 +129,7 @@ export default function LogBreast() {
 
   return (
     <Sheet title={id ? 'Edit feed' : 'Breastfeed'} icon="breast" color={k.ink} tile={k.tile} onSave={mode === 'manual' ? saveManual : t ? finish : undefined}>
+      <SheetBaby />
       {!id ? (
         <Segmented
           value={mode}

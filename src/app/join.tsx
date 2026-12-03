@@ -5,7 +5,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { TextField } from '@/components/TextField';
 import { Button, Card, ChipGroup, Screen, SectionLabel, T } from '@/components/ui';
-import { useApp } from '@/data/AppState';
+import { useApp, useBabyNames } from '@/data/AppState';
 import { acceptInvite, previewInvite, type InvitePreview } from '@/data/family';
 import { clearPendingInvite } from '@/data/pendingInvite';
 import { switchFamily } from '@/data/repo';
@@ -20,6 +20,7 @@ export default function Join() {
   const db = useSQLiteContext();
   const router = useRouter();
   const { baby, me } = useApp();
+  const names = useBabyNames();
   const { syncNow } = useSync();
   const { c } = useTheme();
   const [code, setCode] = useState(() => cleanInviteCode(params.code ?? ''));
@@ -100,7 +101,7 @@ export default function Join() {
               </T>
               {baby ? (
                 <T size={14} muted>
-                  {`${baby.name}'s family stays separate. You can switch between them in More → Family.`}
+                  {`${names}'s family stays separate. You can switch between them in More → Family.`}
                 </T>
               ) : null}
             </Card>

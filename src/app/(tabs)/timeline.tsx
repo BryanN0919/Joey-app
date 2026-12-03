@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Alert, Pressable, ScrollView, View } from 'react-native';
 import { useSQLiteContext } from 'expo-sqlite';
+import { BabySwitcher } from '@/components/BabyPicker';
 import { Icon } from '@/components/Icon';
+import { useTabPad } from '@/components/TimerPill';
 import { useToast } from '@/components/Toast';
 import { Card, IconButton, Row, Screen, T } from '@/components/ui';
 import { TimeField } from '@/components/TimeField';
@@ -32,6 +34,7 @@ export default function Timeline() {
   const toast = useToast();
   const baby = useBaby();
   const { settings } = useApp();
+  const tabPad = useTabPad();
   const { c, cat, dark } = useTheme();
   const now = useNow(30_000);
   const today = startOfDay(now);
@@ -59,13 +62,14 @@ export default function Timeline() {
     ]);
 
   return (
-    <Screen bottomPad={200}>
+    <Screen bottomPad={tabPad}>
       <Row style={{ justifyContent: 'space-between' }}>
         <T size={24} weight="800">
           Timeline
         </T>
         <IconButton icon="calendar" label="Pick a date" onPress={() => setPicking((p) => !p)} />
       </Row>
+      <BabySwitcher />
 
       {picking ? (
         <Card style={{ paddingVertical: 2 }}>

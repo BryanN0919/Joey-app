@@ -154,3 +154,12 @@ test('local db: setting up while signed in belongs to that account', async () =>
   await setUpBaby(db, 'Sam', 'account-1', { name: 'Mia', birthDate: '2026-08-01' });
   assert.equal((await repo.getMe(db))!.accountId, 'account-1');
 });
+
+test('local db: clearing the phone also forgets which baby was picked', async () => {
+  const { db, babyId } = await fresh();
+  await repo.selectBaby(db, (await repo.getBaby(db))!);
+  await repo.setSetting(db, 'units', 'ml');
+  assert.ok(babyId);
+  await repo.deleteAllData(db);
+  assert.deepEqual(all(db, 'SELECT key FROM settings'), [{ key: 'units' }]);
+});

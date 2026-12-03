@@ -10,7 +10,7 @@ import { AppStateProvider, useApp } from '@/data/AppState';
 import { AuthProvider, useAuth } from '@/data/auth/AuthProvider';
 import { DATABASE_NAME, migrateDbIfNeeded } from '@/data/db';
 import { SyncProvider, useSync } from '@/data/sync/SyncProvider';
-import { canLog } from '@/lib/permissions';
+import { canLog, canManage } from '@/lib/permissions';
 import { STAGE_START, stageFor } from '@/lib/stage';
 import { ToastProvider } from '@/components/Toast';
 import { ThemeProvider, useTheme } from '@/theme/theme';
@@ -77,6 +77,10 @@ function AppStack() {
           <Stack.Screen name="family/index" />
           <Stack.Screen name="family/invite" />
           <Stack.Screen name="family/[id]" />
+          <Stack.Screen name="baby/switch" options={sheet} />
+        </Stack.Protected>
+        <Stack.Protected guard={stage === 'home' && !!me && canManage(me)} redirectTo={start}>
+          <Stack.Screen name="baby/add" options={sheet} />
         </Stack.Protected>
         <Stack.Protected guard={stage === 'home' && !!me && canLog(me)} redirectTo={start}>
           <Stack.Screen name="quick-add" options={sheet} />

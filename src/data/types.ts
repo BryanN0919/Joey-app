@@ -181,6 +181,7 @@ export type Caregiver = {
 };
 
 /** A family this phone holds, for switching between them. */
+/** babyName has every baby's name: "Mia & Leo". */
 export type FamilyLink = { familyId: string; babyName: string | null; active: boolean };
 
 export type Settings = {

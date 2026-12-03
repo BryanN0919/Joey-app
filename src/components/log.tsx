@@ -8,6 +8,7 @@ import { addEntry, deleteEntry, getEntry, updateEntry } from '@/data/repo';
 import type { Entry, EntryDataMap, EntryType } from '@/data/types';
 import { formatClock } from '@/lib/time';
 import { useTheme } from '@/theme/theme';
+import { SheetBaby } from './BabyPicker';
 import { Icon } from './Icon';
 import { useToast } from './Toast';
 import { Button, Chip, LoggedBy, NotesField, SectionLabel, Sheet, T } from './ui';
@@ -109,6 +110,7 @@ export function LogSheet({
   const disabled = !canSave || !form.ready;
   return (
     <Sheet title={form.id ? `Edit ${title.toLowerCase()}` : title} icon={type} color={k.ink} tile={k.tile} onSave={onSave} saveDisabled={disabled}>
+      <SheetBaby />
       {children}
       {notes ? <NotesField value={form.notes} onChange={form.setNotes} /> : null}
       {onSave ? <Button label={saveLabel} big color={k.icon} textColor={dark ? '#0E0A08' : '#FFFFFF'} disabled={disabled} onPress={onSave} /> : null}

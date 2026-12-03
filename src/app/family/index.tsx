@@ -2,22 +2,24 @@ import { useCallback, useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
+import { BabyAvatar } from '@/components/BabyPicker';
 import { Icon } from '@/components/Icon';
 import { Button, Card, IconButton, Row, Screen, SectionLabel, T } from '@/components/ui';
-import { useBaby, useMe } from '@/data/AppState';
+import { useApp, useBabyNames, useMe } from '@/data/AppState';
 import { pendingInvites, revokeInvite, type Invite } from '@/data/family';
 import { useLiveQuery, useNow } from '@/data/hooks';
 import { getCaregivers, getFamilies, switchFamily } from '@/data/repo';
 import { familyErrorText } from '@/lib/invites';
 import { canManage, permissionLabel, roleLabel } from '@/lib/permissions';
-import { formatAgo, formatShortDate } from '@/lib/time';
+import { formatAge, formatAgo, formatShortDate } from '@/lib/time';
 import { useTheme } from '@/theme/theme';
 
 /** S-FAM-01 Family Overview. */
 export default function Family() {
   const db = useSQLiteContext();
   const router = useRouter();
-  const baby = useBaby();
+  const { babies } = useApp();
+  const names = useBabyNames();
   const me = useMe();
   const { c } = useTheme();
   const now = useNow(60_000);
@@ -64,9 +66,27 @@ export default function Family() {
       <Row gap={12}>
         <IconButton icon="chevronLeft" label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
         <T size={24} weight="800" style={{ flex: 1 }} numberOfLines={1}>
-          {`${baby.name}'s family`}
+          {`${names}'s family`}
         </T>
       </Row>
+
+      <SectionLabel>{babies.length > 1 ? 'Babies' : 'Baby'}</SectionLabel>
+      <Card style={{ gap: 12 }}>
+        {babies.map((b) => (
+          <Row key={b.id} gap={12}>
+            <BabyAvatar name={b.name} />
+            <View style={{ flex: 1 }}>
+              <T size={16} weight="800">
+                {b.name}
+              </T>
+              <T size={13} muted>
+                {formatAge(b.birthDate, now)}
+              </T>
+            </View>
+          </Row>
+        ))}
+        {manage ? <Button label="Add another baby" icon="plus" variant="outline" onPress={() => router.push('/baby/add')} /> : null}
+      </Card>
 
       <SectionLabel>Caregivers</SectionLabel>
       <Card style={{ paddingVertical: 2 }}>

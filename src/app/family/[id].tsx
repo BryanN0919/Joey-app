@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Alert } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Button, ChipGroup, IconButton, Row, Screen, SectionLabel, T } from '@/components/ui';
-import { useBaby, useMe } from '@/data/AppState';
+import { useBabyNames, useMe } from '@/data/AppState';
 import { removeCaregiver, setCaregiverPermission } from '@/data/family';
 import { useLiveQuery } from '@/data/hooks';
 import { getCaregivers } from '@/data/repo';
@@ -16,7 +16,7 @@ import { useTheme } from '@/theme/theme';
 export default function CaregiverDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const baby = useBaby();
+  const names = useBabyNames();
   const me = useMe();
   const { syncNow, waiting, refused } = useSync();
   const { c } = useTheme();
@@ -52,10 +52,10 @@ export default function CaregiverDetail() {
   const unsent = isMe && waiting + refused ? ` ${waiting + refused} changes on this phone haven't synced and will be lost.` : '';
   const remove = () =>
     Alert.alert(
-      isMe ? `Leave ${baby.name}'s family?` : `Remove ${person?.name}?`,
+      isMe ? `Leave ${names}'s family?` : `Remove ${person?.name}?`,
       isMe
-        ? `${baby.name}'s data will be removed from this phone. What you logged stays with the family.${unsent}`
-        : `They lose access, and ${baby.name}'s data is removed from their phone the next time it syncs. What they logged stays.`,
+        ? `${names}'s data will be removed from this phone. What you logged stays with the family.${unsent}`
+        : `They lose access, and ${names}'s data is removed from their phone the next time it syncs. What they logged stays.`,
       [
         { text: 'Cancel', style: 'cancel' },
         { text: isMe ? 'Leave' : 'Remove', style: 'destructive', onPress: () => run(() => removeCaregiver(id), true) },

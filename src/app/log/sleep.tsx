@@ -3,6 +3,7 @@ import { Alert, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import * as Haptics from 'expo-haptics';
+import { SheetBaby } from '@/components/BabyPicker';
 import { Icon } from '@/components/Icon';
 import { Ring } from '@/components/Ring';
 import { TimeField } from '@/components/TimeField';
@@ -127,6 +128,7 @@ export default function LogSleep() {
       onSave={mode === 'manual' ? saveManual : sleepTimer ? stopAndSave : undefined}
       saveDisabled={endBeforeStart}
     >
+      <SheetBaby />
       {!id ? (
         <Segmented
           value={mode}

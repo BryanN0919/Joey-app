@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Share } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Button, Card, ChipGroup, IconButton, Row, Screen, SectionLabel, T } from '@/components/ui';
-import { useBaby, useMe } from '@/data/AppState';
+import { useBabyNames, useMe } from '@/data/AppState';
 import { createInvite } from '@/data/family';
 import type { Permission } from '@/data/types';
 import { familyErrorText, formatInviteCode, inviteMessage } from '@/lib/invites';
@@ -13,7 +13,7 @@ import { useTheme } from '@/theme/theme';
 /** S-FAM-03 Invite Caregiver. The code is shown once: the server keeps only a hash of it. */
 export default function InviteCaregiver() {
   const router = useRouter();
-  const baby = useBaby();
+  const names = useBabyNames();
   const me = useMe();
   const { c } = useTheme();
   const [role, setRole] = useState<Role>('parent');
@@ -59,7 +59,7 @@ export default function InviteCaregiver() {
               {`Works once, until ${formatShortDate(invite.expires_at)}. Share it now: Joey can't show it again.`}
             </T>
           </Card>
-          <Button label="Share invite" big onPress={() => Share.share({ message: inviteMessage(invite.code, baby.name) }).catch(() => {})} />
+          <Button label="Share invite" big onPress={() => Share.share({ message: inviteMessage(invite.code, names) }).catch(() => {})} />
           <Button label="Done" variant="ghost" onPress={() => router.back()} />
         </>
       ) : (

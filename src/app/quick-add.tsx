@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { SheetBaby } from '@/components/BabyPicker';
 import { Icon } from '@/components/Icon';
 import { Card, SectionLabel, Sheet, ToggleRow, T } from '@/components/ui';
 import { useBaby } from '@/data/AppState';
@@ -36,6 +37,7 @@ export default function QuickAdd() {
 
   return (
     <Sheet title="Add an entry" icon="plus" color={c.primary} tile={c.segmentTrack}>
+      <SheetBaby />
       <Card style={{ paddingVertical: 2 }}>
         <ToggleRow label="Add past entry" value={past} onChange={setPast} color={c.primary} last />
       </Card>

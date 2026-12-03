@@ -3,6 +3,7 @@ import { Alert, Pressable, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import * as Haptics from 'expo-haptics';
+import { SheetBaby } from '@/components/BabyPicker';
 import { Icon } from '@/components/Icon';
 import { TimeField } from '@/components/TimeField';
 import { useToast } from '@/components/Toast';
@@ -100,6 +101,7 @@ export default function LogDiaper() {
 
   return (
     <Sheet title={id ? 'Edit diaper' : 'Diaper'} icon="diaper" color={k.ink} tile={k.tile} onSave={save}>
+      <SheetBaby />
       <Row gap={8}>
         {KINDS.map((o) => {
           const on = o.value === kind;

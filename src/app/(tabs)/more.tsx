@@ -4,12 +4,13 @@ import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import Constants from 'expo-constants';
 import { TimeField } from '@/components/TimeField';
+import { useTabPad } from '@/components/TimerPill';
 import { Button, Card, Row, Screen, SectionLabel, Segmented, T, ToggleRow } from '@/components/ui';
-import { useApp, useBaby, useMe } from '@/data/AppState';
+import { useApp, useBaby, useBabyNames, useMe } from '@/data/AppState';
 import { useAuth } from '@/data/auth/AuthProvider';
 import { syncText, useSync } from '@/data/sync/SyncProvider';
 import { deleteAccount, deleteFamily } from '@/data/family';
-import { renameMe, saveBaby, setSetting, soleFullFamilies } from '@/data/repo';
+import { removeBaby, renameMe, saveBaby, setSetting, soleFullFamilies } from '@/data/repo';
 import { pendingCounts } from '@/data/sync/engine';
 import { familyErrorText } from '@/lib/invites';
 import { canManage } from '@/lib/permissions';
@@ -21,7 +22,9 @@ import { fonts } from '@/theme/tokens';
 export default function More() {
   const db = useSQLiteContext();
   const baby = useBaby();
-  const { settings } = useApp();
+  const { settings, babies } = useApp();
+  const names = useBabyNames();
+  const tabPad = useTabPad();
   const person = useMe();
   const myName = person.name;
   const manage = canManage(person);
@@ -33,7 +36,7 @@ export default function More() {
   const [babyName, setBabyName] = useState(baby.name);
   const [me, setMe] = useState(myName);
 
-  useEffect(() => setBabyName(baby.name), [baby.name]);
+  useEffect(() => setBabyName(baby.name), [baby.id, baby.name]);
   useEffect(() => setMe(myName), [myName]);
 
   const run = async (fn: () => Promise<unknown>) => {
@@ -70,8 +73,13 @@ export default function More() {
       );
     });
 
+  const askRemoveBaby = () =>
+    confirm(`Remove ${baby.name}?`, `This deletes ${baby.name}'s profile and every entry for everyone in the family. Your other children stay.`, 'Continue', () =>
+      confirm('Are you sure?', "This can't be undone.", `Remove ${baby.name}`, () => run(() => removeBaby(db, baby.id))),
+    );
+
   const askDeleteFamily = () =>
-    confirm(`Delete all of ${baby.name}'s data?`, `This deletes ${baby.name}'s profile and every entry for everyone in the family, and removes all caregivers.`, 'Continue', () =>
+    confirm(`Delete all of ${names}'s data?`, `This deletes the whole family: ${names}'s profile${babies.length > 1 ? 's' : ''} and every entry for everyone in the family, and removes all caregivers.`, 'Continue', () =>
       confirm('Are you sure?', "This can't be undone.", 'Delete for everyone', () =>
         run(async () => {
           await sync.syncNow(); // a family made offline has to exist on the server first
@@ -85,11 +93,11 @@ export default function More() {
     run(async () => {
       await sync.syncNow();
       const wipe = await soleFullFamilies(db);
-      const names = wipe.map((f) => f.babyName ?? 'your baby').join(' and ');
+      const wiped = wipe.map((f) => f.babyName ?? 'your baby').join(' and ');
       confirm(
         'Delete your account?',
         wipe.length
-          ? `Nobody else has full access to ${names}'s family, so all of that data is deleted for everyone in it. To keep it, give someone else full access first.`
+          ? `Nobody else has full access to ${wiped}'s family, so all of that data is deleted for everyone in it. To keep it, give someone else full access first.`
           : 'You leave your family. What you logged stays with them, without your name.',
         'Continue',
         () => confirm('Are you sure?', "Your account is deleted and this phone is cleared. This can't be undone.", 'Delete account', () =>
@@ -105,7 +113,7 @@ export default function More() {
   const birth = parseISODate(baby.birthDate)?.getTime() ?? Date.now();
 
   return (
-    <Screen bottomPad={200}>
+    <Screen bottomPad={tabPad}>
       <T size={24} weight="800">
         More
       </T>
@@ -134,6 +142,8 @@ export default function More() {
           </Row>
         )}
       </Card>
+
+      {manage || babies.length > 1 ? <Button label={babies.length < 2 ? 'Add another baby' : manage ? 'Switch or add a baby' : 'Switch baby'} variant="outline" onPress={() => router.push(babies.length > 1 ? '/baby/switch' : '/baby/add')} /> : null}
 
       <SectionLabel>Family</SectionLabel>
       <Button label="Caregivers and invites" variant="outline" onPress={() => router.push('/family')} />
@@ -229,7 +239,8 @@ export default function More() {
         <T size={14} muted>
           Saved on this phone so it works offline, and synced so your family can share it.
         </T>
-        {manage ? <Button label={`Delete all of ${baby.name}'s data`} icon="trash" variant="outline" color={c.danger} disabled={busy} onPress={askDeleteFamily} /> : null}
+        {manage && babies.length > 1 ? <Button label={`Remove ${baby.name}`} icon="trash" variant="outline" color={c.danger} disabled={busy} onPress={askRemoveBaby} /> : null}
+        {manage ? <Button label={`Delete all of ${names}'s data`} icon="trash" variant="outline" color={c.danger} disabled={busy} onPress={askDeleteFamily} /> : null}
         <Button label="Delete my account" icon="trash" variant="outline" color={c.danger} disabled={busy} onPress={askDeleteAccount} />
       </Card>
 

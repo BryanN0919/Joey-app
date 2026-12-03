@@ -20,6 +20,9 @@ it in the repo root next to this file. Screen IDs from the spec (S-HOME-01, S-LO
   (`useLogForm`, `LogSheet`); choices are in `src/lib/options.ts`, health tips and dose checks in `src/lib/health.ts`.
   Saved foods and medicines come from past entries, not their own tables. Growth is stored in metric (`src/lib/units.ts`).
   Left for later: photos, milk stash, percentiles, medicine/follow-up reminders, milestone animation.
+- **Several babies per family** (branch `multiple-babies`, off `logging-categories`). `useBaby()` is the one being shown, `useApp().babies` is all
+  of them; the choice is per phone (settings key `baby:<family id>`). `timer(type)` is the shown baby's, `timers` is everyone's.
+  Every log sheet starts with `<SheetBaby />` so it's clear who an entry is for. Not yet: per-baby caregiver access, all names in invite previews.
 - **Expo SDK 58**: the App Store / Play Store Expo Go is 58.0.5 (checked 2026-12-02). Expo Go runs one SDK at a
   time, so check the store version before changing SDK. Expo Go requires being logged in (`npx expo login` + the app).
   `overrides` in `package.json` pins reanimated/worklets to the SDK's versions; update them with the SDK.

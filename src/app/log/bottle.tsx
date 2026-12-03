@@ -3,6 +3,7 @@ import { Alert, Pressable, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import * as Haptics from 'expo-haptics';
+import { SheetBaby } from '@/components/BabyPicker';
 import { Icon } from '@/components/Icon';
 import { TimeField } from '@/components/TimeField';
 import { useToast } from '@/components/Toast';
@@ -96,6 +97,7 @@ export default function LogBottle() {
 
   return (
     <Sheet title={id ? 'Edit bottle' : 'Bottle'} icon="bottle" color={k.ink} tile={k.tile} onSave={save} saveDisabled={amount <= 0}>
+      <SheetBaby />
       <View style={{ backgroundColor: k.tile, borderRadius: 26, padding: 16, gap: 14 }}>
         <Row style={{ justifyContent: 'space-between' }}>
           {roundBtn('minus', () => setAmount((a) => Math.max(step, round(a - step, unit))), 'Decrease amount', false)}

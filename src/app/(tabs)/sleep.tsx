@@ -1,7 +1,9 @@
 import { Alert, Pressable, View } from 'react-native';
 import { useSQLiteContext } from 'expo-sqlite';
 import * as Haptics from 'expo-haptics';
+import { BabySwitcher } from '@/components/BabyPicker';
 import { Icon } from '@/components/Icon';
+import { useTabPad } from '@/components/TimerPill';
 import { useToast } from '@/components/Toast';
 import { Button, Card, Row, Screen, T } from '@/components/ui';
 import { useOpenEntry } from '@/components/useOpenEntry';
@@ -22,6 +24,7 @@ export default function SleepHome() {
   const toast = useToast();
   const baby = useBaby();
   const { settings, timer } = useApp();
+  const tabPad = useTabPad();
   const { c, cat, dark } = useTheme();
   const k = cat('sleep');
   const now = useNow(1000);
@@ -56,15 +59,11 @@ export default function SleepHome() {
   const heroSoft = dark ? c.muted : '#DCDDF6';
 
   return (
-    <Screen bottomPad={sleepTimer ? 200 : 120}>
-      <View>
-        <T size={24} weight="800">
-          Sleep
-        </T>
-        <T size={13} muted>
-          {baby.name} · {formatAge(baby.birthDate, now)}
-        </T>
-      </View>
+    <Screen bottomPad={tabPad}>
+      <T size={24} weight="800">
+        Sleep
+      </T>
+      <BabySwitcher />
 
       <View style={{ backgroundColor: dark ? c.surface : '#3E42A0', borderRadius: 26, padding: 20, gap: 6, overflow: 'hidden', borderWidth: dark ? 1 : 0, borderColor: c.line }}>
         <View style={{ position: 'absolute', right: -36, top: -34, opacity: 0.12 }}>

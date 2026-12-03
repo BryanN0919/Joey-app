@@ -134,7 +134,7 @@ export async function getCaregivers(db: SQLiteDatabase, familyId: string): Promi
 export async function getFamilies(db: SQLiteDatabase): Promise<FamilyLink[]> {
   const rows = await db.getAllAsync<{ familyId: string; babyName: string | null; active: number }>(
     `SELECT s.family_id AS familyId, s.active,
-       (SELECT b.name FROM babies b WHERE b.family_id = s.family_id AND b.deleted_at IS NULL ORDER BY b.created_at LIMIT 1) AS babyName
+       (SELECT group_concat(name, ' & ') FROM (SELECT b.name FROM babies b WHERE b.family_id = s.family_id AND b.deleted_at IS NULL ORDER BY b.created_at, b.id)) AS babyName
      FROM sync_state s ORDER BY s.rowid`,
   );
   return rows.map((r) => ({ ...r, active: r.active === 1 }));
@@ -165,13 +165,44 @@ export async function switchFamily(db: SQLiteDatabase, familyId: string): Promis
 
 // ---------- babies ----------
 
-export async function getBaby(db: SQLiteDatabase): Promise<Baby | null> {
-  const r = await db.getFirstAsync<{ id: string; family_id: string; name: string; birth_date: string }>(
-    `SELECT b.id, b.family_id, b.name, b.birth_date FROM babies b
+/** Every baby in the family being shown, oldest record first. */
+export async function getBabies(db: SQLiteDatabase): Promise<Baby[]> {
+  return db.getAllAsync<Baby>(
+    `SELECT b.id, b.family_id AS familyId, b.name, b.birth_date AS birthDate FROM babies b
      JOIN sync_state s ON s.family_id = b.family_id AND s.active = 1
-     WHERE b.deleted_at IS NULL ORDER BY b.created_at LIMIT 1`,
+     WHERE b.deleted_at IS NULL ORDER BY b.created_at, b.id`,
   );
-  return r ? { id: r.id, familyId: r.family_id, name: r.name, birthDate: r.birth_date } : null;
+}
+
+/** Which baby each family shows is remembered on this phone only, in settings as "baby:<family id>". */
+const BABY_KEY = 'baby:';
+
+/** The baby being shown: the one picked on this phone, or the first if that one is gone. */
+export async function getBaby(db: SQLiteDatabase): Promise<Baby | null> {
+  const babies = await getBabies(db);
+  if (!babies.length) return null;
+  const picked = await db.getFirstAsync<{ value: string }>('SELECT value FROM settings WHERE key = ?', BABY_KEY + babies[0].familyId);
+  const id = picked ? JSON.parse(picked.value) : null;
+  return babies.find((b) => b.id === id) ?? babies[0];
+}
+
+export async function selectBaby(db: SQLiteDatabase, baby: Pick<Baby, 'id' | 'familyId'>) {
+  await db.runAsync('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', BABY_KEY + baby.familyId, JSON.stringify(baby.id));
+  notifyChange('babies');
+}
+
+/** Removes one baby with all its entries and timers. The last baby can't be removed this way. */
+export async function removeBaby(db: SQLiteDatabase, id: string): Promise<boolean> {
+  const babies = await getBabies(db);
+  if (babies.length < 2 || !babies.some((b) => b.id === id)) return false;
+  const now = Date.now();
+  await db.withTransactionAsync(async () => {
+    for (const [table, column] of [['entries', 'baby_id'], ['active_timers', 'baby_id'], ['babies', 'id']]) {
+      await db.runAsync(`UPDATE ${table} SET deleted_at = ?, ${BUMP} WHERE ${column} = ? AND deleted_at IS NULL`, now, now, id);
+    }
+  });
+  for (const t of ['babies', 'timers', 'entries'] as const) notifyChange(t);
+  return true;
 }
 
 export async function saveBaby(db: SQLiteDatabase, baby: { id?: string; name: string; birthDate: string }): Promise<string> {
@@ -351,7 +382,8 @@ export async function typeCounts(db: SQLiteDatabase, babyId: string, since: numb
 
 // ---------- active timers ----------
 
-export async function getTimers(db: SQLiteDatabase, babyId: string): Promise<ActiveTimer[]> {
+/** Running and paused timers of these babies. */
+export async function getTimers(db: SQLiteDatabase, ...babyIds: string[]): Promise<ActiveTimer[]> {
   const rows = await db.getAllAsync<{
     id: string;
     baby_id: string;
@@ -359,7 +391,7 @@ export async function getTimers(db: SQLiteDatabase, babyId: string): Promise<Act
     segments: string;
     started_by: string;
     updated_at: number;
-  }>('SELECT * FROM active_timers WHERE baby_id = ? AND deleted_at IS NULL', babyId);
+  }>(`SELECT * FROM active_timers WHERE baby_id IN (${babyIds.map(() => '?').join(', ')}) AND deleted_at IS NULL`, ...babyIds);
   return rows.map((r) => ({
     id: r.id,
     babyId: r.baby_id,
@@ -399,7 +431,7 @@ export async function clearTimer(db: SQLiteDatabase, babyId: string, type: Timer
 
 /** Clears this phone only. Units, clock and Night Mode belong to the phone, so they stay. */
 export async function deleteAllData(db: SQLiteDatabase) {
-  await db.execAsync('DELETE FROM entries; DELETE FROM active_timers; DELETE FROM babies; DELETE FROM caregivers; DELETE FROM families; DELETE FROM sync_state;');
+  await db.execAsync('DELETE FROM entries; DELETE FROM active_timers; DELETE FROM babies; DELETE FROM caregivers; DELETE FROM families; DELETE FROM sync_state;' + `DELETE FROM settings WHERE key LIKE '${BABY_KEY}%';`);
   notifyChange('entries');
   notifyChange('timers');
   notifyChange('babies');

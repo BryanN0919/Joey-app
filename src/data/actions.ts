@@ -1,7 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { suggestSleepKind } from '@/lib/sleep';
 import { elapsed, firstStart, isRunning, lastEnd, lastUsedSide } from '@/lib/timer';
-import { addEntry, clearTimer, deleteEntry, ensureFamily, getBaby, saveBaby, saveTimer } from './repo';
+import { addEntry, clearTimer, deleteEntry, ensureFamily, getBaby, getMe, saveBaby, saveTimer, selectBaby } from './repo';
 import type { ActiveTimer, ActivityData, BreastData, PumpData, SleepData } from './types';
 
 /** First-run setup. Saving again updates the same baby instead of adding a second one. */
@@ -9,6 +9,14 @@ export async function setUpBaby(db: SQLiteDatabase, myName: string, accountId: s
   await ensureFamily(db, myName, accountId);
   const existing = await getBaby(db);
   await saveBaby(db, { id: existing?.id, ...baby });
+}
+
+/** Adds a sibling and shows them. */
+export async function addBaby(db: SQLiteDatabase, baby: { name: string; birthDate: string }): Promise<string> {
+  const id = await saveBaby(db, baby);
+  const me = await getMe(db);
+  if (me) await selectBaby(db, { id, familyId: me.familyId });
+  return id;
 }
 
 export async function startSleep(db: SQLiteDatabase, babyId: string, by: string, at = Date.now()) {

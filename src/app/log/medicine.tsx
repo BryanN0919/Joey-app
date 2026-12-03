@@ -28,7 +28,9 @@ export default function LogMedicine() {
     setUnit(e.data.unit);
     setGapText(e.data.minHours ? String(e.data.minHours) : '');
   });
-  const doses = useLiveQuery((d) => entriesOfType(d, form.baby.id, 'medicine'), ['entries'], [form.baby.id]);
+  const babyId = form.baby.id;
+  const history = useLiveQuery(async (d) => ({ babyId, doses: await entriesOfType(d, babyId, 'medicine') }), ['entries'], [babyId]);
+  const doses = history?.babyId === babyId ? history.doses : undefined; // never check against a sibling's doses
 
   const saved = savedMedicines(doses ?? []);
   const known = saved.find((m) => m.name.toLowerCase() === name.trim().toLowerCase());

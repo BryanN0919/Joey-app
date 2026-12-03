@@ -4,7 +4,7 @@ import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID as uuid } from 'node:crypto';
 import type { PGlite } from '@electric-sql/pglite';
-import { setUpBaby, startSleep, stopSleep } from '../src/data/actions';
+import { addBaby, setUpBaby, startSleep, stopSleep } from '../src/data/actions';
 import { migrateDbIfNeeded } from '../src/data/db';
 import * as repo from '../src/data/repo';
 import { pendingCounts, retryRefused, syncOnce } from '../src/data/sync/engine';
@@ -286,4 +286,52 @@ test('deletion: the last full-access caregiver must agree to erase the family', 
   assert.equal(await repo.getBaby(b.db), null);
   await assert.rejects(asUser(server, null, 'select public.delete_account()'), /permission denied/);
   await assert.rejects(asUser(server, b.user, 'select private.wipe_family($1)', [familyId]), /permission denied/);
+});
+
+test('babies: a sibling syncs, each phone picks who it shows, and their timers stay apart', async () => {
+  const { a, b, baby } = await family();
+  const leo = await addBaby(a.db, { name: 'Leo', birthDate: '2026-08-01' });
+  assert.equal((await repo.getBaby(a.db))!.id, leo); // a new baby is shown right away
+  await startSleep(a.db, baby, (await a.me()).id, 1000);
+  await startSleep(a.db, leo, (await a.me()).id, 2000);
+  await a.sync();
+  await b.sync();
+  assert.deepEqual((await repo.getBabies(b.db)).map((x) => x.name), ['Mia', 'Leo']);
+  assert.equal((await repo.getBaby(b.db))!.id, baby); // the other phone keeps its own choice
+  assert.equal((await repo.getTimers(b.db, baby, leo)).length, 2);
+  assert.equal((await repo.getTimers(b.db, leo))[0].segments[0].start, 2000);
+  assert.equal((await repo.getFamilies(b.db))[0].babyName, 'Mia & Leo');
+  await wet(b, leo);
+  await b.sync();
+  await a.sync();
+  assert.deepEqual([(await entries(a, leo)).length, (await entries(a, baby)).length], [1, 0]);
+});
+
+test('babies: removing one deletes only its data on every phone, and the last one stays', async () => {
+  const { a, b, baby } = await family();
+  const leo = await addBaby(a.db, { name: 'Leo', birthDate: '2026-08-01' });
+  await wet(a, baby);
+  await wet(a, leo);
+  await startSleep(a.db, leo, (await a.me()).id);
+  await a.sync();
+  await b.sync();
+  await repo.selectBaby(b.db, (await repo.getBabies(b.db))[1]);
+  assert.equal(await repo.removeBaby(a.db, leo), true);
+  await a.sync();
+  await b.sync();
+  assert.equal((await repo.getBaby(b.db))!.id, baby); // falls back to the sibling
+  for (const p of [a, b]) {
+    assert.deepEqual([(await entries(p, leo)).length, (await entries(p, baby)).length, (await repo.getTimers(p.db, leo)).length], [0, 1, 0]);
+    assert.equal(await repo.removeBaby(p.db, baby), false);
+    assert.deepEqual(await pendingCounts(p.db), { waiting: 0, refused: 0 });
+  }
+});
+
+test('babies: someone who can only log cannot add a baby, even past the app', async () => {
+  const { a, b } = await family('log');
+  await repo.saveBaby(b.db, { name: 'Nope', birthDate: '2026-08-01' });
+  await b.sync();
+  await a.sync();
+  assert.equal((await repo.getBabies(a.db)).length, 1);
+  assert.equal((await pendingCounts(b.db)).refused, 1);
 });

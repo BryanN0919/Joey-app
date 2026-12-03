@@ -34,6 +34,7 @@ real logging saved on the phone, plus accounts, sync and caregiver sharing throu
 | S-LOG-MED | Saved medicines, last dose and "not before" time across all caregivers, warning when too soon |
 | S-LOG-DOCTOR | Visit type, provider, vaccines, follow-up date, shortcut to measurements |
 | S-LOG-ACTIVITY / NOTE / MILESTONE | Activity timer or manual; tagged notes; milestone list or your own |
+| Babies | Add, switch and remove babies; log sheets and timers show whose they are |
 | S-TL-01 | Day view with ← → and date picker, totals, filters, list or 24-hour bar view; tap to edit, long-press to delete (with Undo) |
 | S-SLEEP-01 | Next nap window ("Why this time?"), awake/asleep, today's naps + estimated rest of day, last night, typical for age |
 | More | Baby profile, your name, units, 24-hour time, Night Mode, sign out, delete all data, delete account |
@@ -78,6 +79,7 @@ npx expo start      # dev server
 
 - Apple and Google sign-in; https invite links (need a domain and store builds)
 - Custom SMTP: until it's set up, sign-in emails only reach members of the Supabase team
+- Per-baby caregiver access, every baby's name in the invite preview
 - Photos on entries, milk stash, growth percentiles and charts, medicine and follow-up reminders, milestone animation
 - Reminders and notifications, insights and reports, paywall
 - Native extras: Live Activities / ongoing timer notification, widgets, Watch, Siri, Quick Settings tiles

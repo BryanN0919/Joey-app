@@ -2,8 +2,10 @@ import { Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import * as Haptics from 'expo-haptics';
+import { BabySwitcher } from '@/components/BabyPicker';
 import { DayBar } from '@/components/DayBar';
 import { Icon, type IconName } from '@/components/Icon';
+import { useTabPad } from '@/components/TimerPill';
 import { useToast } from '@/components/Toast';
 import { Button, Card, IconButton, Row, Screen, T } from '@/components/ui';
 import { useApp, useBaby, useMe } from '@/data/AppState';
@@ -16,7 +18,7 @@ import type { AnyEntry, Units } from '@/data/types';
 import { canLog } from '@/lib/permissions';
 import { nextNapWindow } from '@/lib/sleep';
 import { describeEntry, formatAmount, summarizeDay } from '@/lib/summary';
-import { DAY, formatAge, formatAgo, formatClock, formatDuration, formatShortDate, startOfDay } from '@/lib/time';
+import { DAY, formatAgo, formatClock, formatDuration, formatShortDate, startOfDay } from '@/lib/time';
 import { elapsed, isRunning, runningSide } from '@/lib/timer';
 import { useTheme } from '@/theme/theme';
 import type { CategoryKey } from '@/theme/tokens';
@@ -27,7 +29,8 @@ export default function Home() {
   const router = useRouter();
   const toast = useToast();
   const baby = useBaby();
-  const { settings, timer, timers } = useApp();
+  const { settings, timer } = useApp();
+  const tabPad = useTabPad();
   const { c, cat, dark } = useTheme();
   const now = useNow(1000);
   const dayStart = startOfDay(now);
@@ -75,29 +78,10 @@ export default function Home() {
   const firstDay = lastFeed === null && lastSleep === null && lastDiaper === null && !asleep;
 
   return (
-    <Screen bottomPad={timers.length ? 200 : 120}>
+    <Screen bottomPad={tabPad}>
       {/* Header */}
       <Row style={{ justifyContent: 'space-between' }}>
-        <Pressable accessibilityRole="button" accessibilityLabel={`${baby.name}, ${formatAge(baby.birthDate, now)}. Edit profile`} onPress={() => router.navigate('/more')} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 }}>
-          <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: cat('breast').tile, alignItems: 'center', justifyContent: 'center' }}>
-            <T size={18} weight="800" color={cat('breast').icon}>
-              {baby.name.slice(0, 1).toUpperCase()}
-            </T>
-          </View>
-          <View>
-            <T size={20} weight="800">
-              {baby.name}
-            </T>
-            <T size={13} weight="600" muted>
-              {formatAge(baby.birthDate, now)} · {formatShortDate(now)}
-            </T>
-            {syncNote ? (
-              <T size={12} muted>
-                {syncNote}
-              </T>
-            ) : null}
-          </View>
-        </Pressable>
+        <BabySwitcher note={[formatShortDate(now), syncNote].filter(Boolean).join(' · ')} />
         <IconButton icon={settings.nightMode ? 'sun' : 'sleep'} label={settings.nightMode ? 'Turn off Night Mode' : 'Turn on Night Mode'} onPress={() => setSetting(db, 'nightMode', !settings.nightMode)} />
       </Row>
 
