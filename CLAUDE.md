@@ -11,7 +11,8 @@ it in the repo root next to this file. Screen IDs from the spec (S-HOME-01, S-LO
   Look: big soft-tinted category cards, Nunito font, navy primary `#243B6B`, warm ground `#F5F2EC`,
   a navy/orange dark look (follows the phone by default; Appearance in More), plus a dim amber Night Mode.
   In components use `dark` from `useTheme()` for contrast; it is true for the dark look and Night Mode. Each of the 14 categories has a fixed tile/icon color (see tokens).
-- **Build step 2** (accounts, sync, caregiver sharing) is on branch `step-2-sync`; see Backend below.
+- **Build step 2** (accounts, sync, caregiver sharing) is code-complete on branch `step-2-sync`; see Backend below.
+  Still to do: the two-phone check (invites, shared timer, offline edits, removing a caregiver), then merge into `updated-1`.
 - **Build step 1 is done**: the app shell. Setup, Home, Quick Add, Sleep/Breast/Bottle/Diaper
   log sheets (timer, manual, edit, delete), Timeline (list + 24h view), Sleep tab (age-based nap window),
   More (profile, units, 24h, Night Mode). Data is in on-device SQLite.
@@ -48,7 +49,7 @@ it in the repo root next to this file. Screen IDs from the spec (S-HOME-01, S-LO
 ## Next
 
 Before anyone outside the Supabase team can sign in: custom SMTP. Before store builds: Apple/Google sign-in,
-bundle IDs, https invite links (need a domain), privacy review.
+registering the app ID `app.joeytracker.mobile` with Apple and Google, https invite links (need a domain), privacy review.
 Then step 3: reminders/notifications, insights, paywall (one subscription layer across both stores),
 then native extras (Live Activities / Android ongoing notification, widgets, Watch, Siri, Quick Settings).
 Open decisions are listed in spec §18.
