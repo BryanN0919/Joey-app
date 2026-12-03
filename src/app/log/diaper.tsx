@@ -45,7 +45,7 @@ export default function LogDiaper() {
   const toast = useToast();
   const baby = useBaby();
   const { settings } = useApp();
-  const { c, cat, night } = useTheme();
+  const { c, cat, dark } = useTheme();
   const k = cat('diaper');
   const now = useNow(30_000);
   const { id: me, name: myName } = useMe();
@@ -96,7 +96,7 @@ export default function LogDiaper() {
     router.back();
   };
 
-  const onFg = night ? '#0E0A08' : '#FFFFFF';
+  const onFg = dark ? '#0E0A08' : '#FFFFFF';
 
   return (
     <Sheet title={id ? 'Edit diaper' : 'Diaper'} icon="diaper" color={k.ink} tile={k.tile} onSave={save}>
@@ -145,8 +145,8 @@ export default function LogDiaper() {
             </Row>
             {warn ? (
               <View accessibilityRole="alert" style={{ flexDirection: 'row', gap: 10, backgroundColor: c.dangerSoft, borderRadius: 14, padding: 12 }}>
-                <Icon name="info" size={18} color={night ? c.ink : '#6E1E18'} />
-                <T size={13} color={night ? c.ink : '#6E1E18'} style={{ flex: 1 }}>
+                <Icon name="info" size={18} color={dark ? c.ink : '#6E1E18'} />
+                <T size={13} color={dark ? c.ink : '#6E1E18'} style={{ flex: 1 }}>
                   Red, black or white/gray stool can need attention. Contact your pediatrician. General information only, not medical advice.
                 </T>
               </View>

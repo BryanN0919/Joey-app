@@ -16,7 +16,7 @@ type Props = {
 
 /** A labelled row with the platform's own picker: compact inline picker on iOS, dialogs on Android. */
 export function TimeField({ label, value, onChange, mode = 'datetime', maximum, last }: Props) {
-  const { c, night } = useTheme();
+  const { c, dark } = useTheme();
   const { settings } = useApp();
   const date = new Date(value);
   const max = maximum !== undefined ? new Date(maximum) : undefined;
@@ -68,14 +68,14 @@ export function TimeField({ label, value, onChange, mode = 'datetime', maximum, 
           mode={mode}
           display="compact"
           maximumDate={max}
-          themeVariant={night ? 'dark' : 'light'}
+          themeVariant={dark ? 'dark' : 'light'}
           accentColor={c.primary}
           onValueChange={(_e, d) => onChange(d.getTime())}
           accessibilityLabel={label}
         />
       ) : (
         <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${shown}. Change`} onPress={openAndroid} style={{ minHeight: 44, justifyContent: 'center' }}>
-          <T size={15} weight="800" color={night ? c.ink : c.primary}>
+          <T size={15} weight="800" color={dark ? c.ink : c.primary}>
             {shown}
           </T>
         </Pressable>

@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { Appearance, useColorScheme } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
@@ -38,13 +39,20 @@ export default function RootLayout() {
 function Themed() {
   const { settings, ready: dataReady } = useApp();
   const { account } = useAuth();
+  const scheme = useColorScheme();
+  const { appearance, nightMode } = settings;
+  const look = nightMode ? 'night' : (appearance === 'system' ? scheme : appearance) === 'dark' ? 'dark' : 'light';
+  // Keeps the phone's own pieces (alerts, pickers, keyboard) in step with Joey.
+  useEffect(() => {
+    Appearance.setColorScheme(nightMode ? 'dark' : appearance === 'system' ? 'auto' : appearance);
+  }, [appearance, nightMode]);
   const ready = dataReady && account !== undefined;
   useEffect(() => {
     if (ready) SplashScreen.hideAsync().catch(() => {});
   }, [ready]);
   if (!ready) return null; // the splash screen is still up
   return (
-    <ThemeProvider night={settings.nightMode}>
+    <ThemeProvider look={look}>
       <ToastProvider>
         <AppStack />
       </ToastProvider>
@@ -53,7 +61,7 @@ function Themed() {
 }
 
 function AppStack() {
-  const { c, night } = useTheme();
+  const { c, dark } = useTheme();
   const { baby, me } = useApp();
   const { checked } = useSync();
   const { account } = useAuth();
@@ -62,7 +70,7 @@ function AppStack() {
   const sheet = { presentation: 'modal' as const, contentStyle: { backgroundColor: c.ground } };
   return (
     <>
-      <StatusBar style={night ? 'light' : 'dark'} />
+      <StatusBar style={dark ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.ground } }}>
         <Stack.Protected guard={stage === 'home'} redirectTo={start}>
           <Stack.Screen name="(tabs)" />

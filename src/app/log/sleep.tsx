@@ -34,7 +34,7 @@ export default function LogSleep() {
   const toast = useToast();
   const baby = useBaby();
   const { settings, timer } = useApp();
-  const { c, cat, night } = useTheme();
+  const { c, cat, dark } = useTheme();
   const k = cat('sleep');
   const now = useNow();
   const { id: me, name: myName } = useMe();
@@ -158,7 +158,7 @@ export default function LogSleep() {
 
       {mode === 'timer' ? (
         <View style={{ alignItems: 'center', gap: 14 }}>
-          <Ring progress={(total % HOUR) / HOUR} track={night ? c.segmentTrack : k.tile} color={k.icon}>
+          <Ring progress={(total % HOUR) / HOUR} track={dark ? c.segmentTrack : k.tile} color={k.icon}>
             <T size={13} weight="800" color={k.ink}>
               {sleepTimer ? (running ? 'Asleep' : 'Paused') : 'Ready'}
             </T>
@@ -187,7 +187,7 @@ export default function LogSleep() {
                 style={{ flex: 1 }}
                 onPress={() => saveTimer(db, baby.id, 'sleep', running ? pause(sleepTimer.segments, Date.now()) : resume(sleepTimer.segments, Date.now()), me)}
               />
-              <Button label="Stop & save" big color={k.icon} textColor={night ? '#0E0A08' : '#FFFFFF'} style={{ flex: 1 }} onPress={stopAndSave} />
+              <Button label="Stop & save" big color={k.icon} textColor={dark ? '#0E0A08' : '#FFFFFF'} style={{ flex: 1 }} onPress={stopAndSave} />
             </Row>
           ) : (
             <Button
@@ -195,7 +195,7 @@ export default function LogSleep() {
               icon="play"
               big
               color={k.icon}
-              textColor={night ? '#0E0A08' : '#FFFFFF'}
+              textColor={dark ? '#0E0A08' : '#FFFFFF'}
               style={{ alignSelf: 'stretch' }}
               onPress={async () => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});

@@ -1,23 +1,24 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
-import { categories, light, night, nightCategory, type CategoryKey, type Palette } from './tokens';
+import { categories, dark, darkCategory, light, night, nightCategory, type CategoryKey, type Palette } from './tokens';
 
 type Theme = {
-  night: boolean;
+  /** Dark surfaces: the dark look or Night Mode. Use it to pick contrast. */
+  dark: boolean;
   c: Palette;
   cat: (key: CategoryKey) => { label: string; tile: string; icon: string; ink: string };
 };
 
-const Ctx = createContext<Theme>({ night: false, c: light, cat: (k) => categories[k] });
+const Ctx = createContext<Theme>({ dark: false, c: light, cat: (k) => categories[k] });
 
-export function ThemeProvider({ night: isNight, children }: { night: boolean; children: ReactNode }) {
+export function ThemeProvider({ look, children }: { look: 'light' | 'dark' | 'night'; children: ReactNode }) {
   const value = useMemo<Theme>(
     () => ({
-      night: isNight,
-      c: isNight ? night : light,
+      dark: look !== 'light',
+      c: { light, dark, night }[look],
       // Night Mode collapses every category to the amber ramp.
-      cat: (k) => (isNight ? { label: categories[k].label, ...nightCategory } : categories[k]),
+      cat: (k) => (look === 'light' ? categories[k] : { label: categories[k].label, ...(look === 'night' ? nightCategory : darkCategory(categories[k])) }),
     }),
-    [isNight],
+    [look],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

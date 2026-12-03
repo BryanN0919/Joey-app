@@ -1,4 +1,4 @@
-import { Image, useColorScheme, useWindowDimensions, View } from 'react-native';
+import { Image, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,14 +13,13 @@ const ART = {
 
 /**
  * S-ONB-02 (one screen for now; the carousel comes later). The logo and tagline are part of the
- * artwork, which leaves its bottom fifth free for the buttons. Dark follows the phone or Night Mode.
+ * artwork, which leaves its bottom fifth free for the buttons. Dark follows Joey's appearance setting.
  */
 export default function Welcome() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { night } = useTheme();
+  const { dark } = useTheme();
   const { width, height } = useWindowDimensions();
-  const dark = useColorScheme() === 'dark' || night;
   const art = dark ? ART.dark : ART.light;
   return (
     <View style={{ flex: 1, backgroundColor: art.ground }}>

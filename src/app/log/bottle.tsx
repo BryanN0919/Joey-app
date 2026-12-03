@@ -26,7 +26,7 @@ export default function LogBottle() {
   const toast = useToast();
   const baby = useBaby();
   const { settings } = useApp();
-  const { c, cat, night } = useTheme();
+  const { c, cat, dark } = useTheme();
   const k = cat('bottle');
   const now = useNow(30_000);
   const { id: me, name: myName } = useMe();
@@ -90,7 +90,7 @@ export default function LogBottle() {
         opacity: pressed ? 0.8 : 1,
       })}
     >
-      <Icon name={icon} size={26} color={filled ? (night ? '#0E0A08' : '#FFFFFF') : k.ink} strokeWidth={2.6} />
+      <Icon name={icon} size={26} color={filled ? (dark ? '#0E0A08' : '#FFFFFF') : k.ink} strokeWidth={2.6} />
     </Pressable>
   );
 
@@ -120,7 +120,7 @@ export default function LogBottle() {
                 onPress={() => setAmount(n)}
                 style={{ flex: 1, minHeight: 48, borderRadius: 14, backgroundColor: on ? k.icon : c.surface, alignItems: 'center', justifyContent: 'center' }}
               >
-                <T size={14} weight="800" color={on ? (night ? '#0E0A08' : '#FFFFFF') : k.ink}>
+                <T size={14} weight="800" color={on ? (dark ? '#0E0A08' : '#FFFFFF') : k.ink}>
                   {n}
                 </T>
               </Pressable>
@@ -136,7 +136,7 @@ export default function LogBottle() {
               onPress={() => switchUnit(u)}
               style={{ minHeight: 36, minWidth: 56, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: u === unit ? k.icon : 'transparent' }}
             >
-              <T size={13} weight="800" color={u === unit ? (night ? '#0E0A08' : '#FFFFFF') : k.ink}>
+              <T size={13} weight="800" color={u === unit ? (dark ? '#0E0A08' : '#FFFFFF') : k.ink}>
                 {u}
               </T>
             </Pressable>

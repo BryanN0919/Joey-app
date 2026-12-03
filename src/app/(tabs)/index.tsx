@@ -28,7 +28,7 @@ export default function Home() {
   const toast = useToast();
   const baby = useBaby();
   const { settings, timer } = useApp();
-  const { c, cat, night } = useTheme();
+  const { c, cat, dark } = useTheme();
   const now = useNow(1000);
   const dayStart = startOfDay(now);
   const person = useMe();
@@ -95,7 +95,7 @@ export default function Home() {
             ) : null}
           </View>
         </Pressable>
-        <IconButton icon={night ? 'sun' : 'sleep'} label={night ? 'Turn off Night Mode' : 'Turn on Night Mode'} onPress={() => setSetting(db, 'nightMode', !night)} />
+        <IconButton icon={settings.nightMode ? 'sun' : 'sleep'} label={settings.nightMode ? 'Turn off Night Mode' : 'Turn on Night Mode'} onPress={() => setSetting(db, 'nightMode', !settings.nightMode)} />
       </Row>
 
       {/* Sleep hero */}
@@ -118,7 +118,7 @@ export default function Home() {
               {asleep ? `Started ${formatClock(sleepTimer.segments[0].start, settings.use24h)}` : lastWake ? `Woke ${formatClock(lastWake, settings.use24h)} · by ${lastSleep?.updatedBy}` : 'No sleep logged yet'}
             </T>
           </View>
-          {mayLog ? <Button label={asleep ? 'Stop' : 'Start sleep'} icon={asleep ? 'stop' : 'play'} big color={s.icon} textColor={night ? '#0E0A08' : '#FFFFFF'} onPress={onSleepButton} /> : null}
+          {mayLog ? <Button label={asleep ? 'Stop' : 'Start sleep'} icon={asleep ? 'stop' : 'play'} big color={s.icon} textColor={dark ? '#0E0A08' : '#FFFFFF'} onPress={onSleepButton} /> : null}
         </View>
       </Pressable>
 
@@ -163,7 +163,7 @@ export default function Home() {
                 Next nap window
               </T>
               <View style={{ backgroundColor: c.successSoft, borderRadius: 10, paddingHorizontal: 9, paddingVertical: 3 }}>
-                <T size={12} weight="800" color={night ? c.ink : '#1E5B26'}>
+                <T size={12} weight="800" color={dark ? c.ink : '#1E5B26'}>
                   Age-based estimate
                 </T>
               </View>
@@ -176,7 +176,7 @@ export default function Home() {
                 {now < nap.start ? `in ${formatDuration(nap.start - now)}` : now <= nap.end ? 'open now' : 'window passed'}
               </T>
             </Row>
-            <View style={{ height: 8, borderRadius: 4, backgroundColor: night ? c.segmentTrack : '#ECEAF8', overflow: 'hidden' }}>
+            <View style={{ height: 8, borderRadius: 4, backgroundColor: dark ? c.segmentTrack : '#ECEAF8', overflow: 'hidden' }}>
               <View style={{ width: `${Math.min(100, ((now - (lastWake ?? now)) / (nap.end - (lastWake ?? now))) * 100)}%`, height: '100%', backgroundColor: s.icon, borderRadius: 4 }} />
             </View>
             <T size={11} weight="600" muted>
@@ -236,7 +236,7 @@ function shortFeed(e: AnyEntry, unit: 'oz' | 'ml') {
 }
 
 function SinceCard({ k, icon, label, value, detail, chip, onPress }: { k: CategoryKey; icon: IconName; label: string; value: string; detail: string; chip?: string; onPress: () => void }) {
-  const { cat, c, night } = useTheme();
+  const { cat, c, dark } = useTheme();
   const t = cat(k);
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${value}. ${detail}`} onPress={onPress} style={{ flex: 1 }}>
@@ -254,7 +254,7 @@ function SinceCard({ k, icon, label, value, detail, chip, onPress }: { k: Catego
           {detail}
         </T>
         {chip ? (
-          <View style={{ alignSelf: 'flex-start', marginTop: 4, backgroundColor: night ? c.chipOff : '#FFFFFF', borderRadius: 10, paddingHorizontal: 9, paddingVertical: 3 }}>
+          <View style={{ alignSelf: 'flex-start', marginTop: 4, backgroundColor: dark ? c.chipOff : '#FFFFFF', borderRadius: 10, paddingHorizontal: 9, paddingVertical: 3 }}>
             <T size={12} weight="800" color={t.ink}>
               {chip}
             </T>

@@ -19,7 +19,7 @@ export function TimerPill({ bottom }: { bottom: number }) {
   const person = useMe();
   const me = person.id;
   const mayLog = canLog(person);
-  const { c, cat, night } = useTheme();
+  const { c, cat, dark } = useTheme();
   const router = useRouter();
   const db = useSQLiteContext();
   const toast = useToast();
@@ -58,16 +58,16 @@ export function TimerPill({ bottom }: { bottom: number }) {
         style={{
           minHeight: 64,
           borderRadius: 22,
-          backgroundColor: night ? c.surface : '#FFFFFF',
+          backgroundColor: dark ? c.surface : '#FFFFFF',
           borderWidth: 1,
-          borderColor: night ? '#4A2F1E' : c.line,
+          borderColor: c.line,
           flexDirection: 'row',
           alignItems: 'center',
           gap: 12,
           paddingLeft: 12,
           paddingRight: 8,
           shadowColor: '#000',
-          shadowOpacity: night ? 0.5 : 0.12,
+          shadowOpacity: dark ? 0.5 : 0.12,
           shadowRadius: 14,
           shadowOffset: { width: 0, height: 6 },
           elevation: 8,
@@ -101,13 +101,13 @@ export function TimerPill({ bottom }: { bottom: number }) {
               minHeight: 48,
               paddingHorizontal: 18,
               borderRadius: 16,
-              backgroundColor: night ? c.primary : k.icon,
+              backgroundColor: dark ? c.primary : k.icon,
               alignItems: 'center',
               justifyContent: 'center',
               opacity: pressed ? 0.85 : 1,
             })}
           >
-            <T size={15} weight="800" color={night ? c.onPrimary : '#FFFFFF'}>
+            <T size={15} weight="800" color={dark ? c.onPrimary : '#FFFFFF'}>
               {timer.type === 'sleep' ? 'Stop' : 'Finish'}
             </T>
           </Pressable>

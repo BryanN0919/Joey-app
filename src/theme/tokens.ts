@@ -55,6 +55,26 @@ export const light: Palette = {
   successSoft: '#D8EED7',
 };
 
+// Dark: the navy and orange of the Welcome artwork. For evenings and phones set to dark.
+export const dark: Palette = {
+  ground: '#061323',
+  surface: '#0F2036',
+  ink: '#F1F4FA',
+  muted: '#A3B0C6',
+  primary: '#F5A53A',
+  onPrimary: '#0B1730',
+  line: '#22344F',
+  scrim: 'rgba(0,0,0,0.6)',
+  chipOff: '#34486A',
+  segmentTrack: '#0A1A2E',
+  danger: '#FF8F80',
+  dangerSoft: '#3A1C20',
+  warnSoft: '#3A2E10',
+  warnInk: '#F6D98A',
+  success: '#7CCB82',
+  successSoft: '#17351F',
+};
+
 // Night Mode: dim amber, very low brightness, no blue.
 export const night: Palette = {
   ground: '#0E0A08',
@@ -92,6 +112,13 @@ export const categories: Record<CategoryKey, { label: string; tile: string; icon
   note: { label: 'Note', tile: '#E6E6E4', icon: '#5A5D63', ink: '#4A4D52' },
   milestone: { label: 'Milestone', tile: '#F6E6B4', icon: '#8C6A00', ink: '#6E5400' },
 };
+
+/** Blends two #RRGGBB colors; `t` is how much of `b`. */
+const mix = (a: string, b: string, t: number) =>
+  '#' + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
+
+/** Dark version of a category: same hue, deep tile, bright icon and text. */
+export const darkCategory = ({ tile, icon }: { tile: string; icon: string }) => ({ tile: mix(dark.surface, icon, 0.35), icon: mix(icon, tile, 0.65), ink: tile });
 
 export const nightCategory = { tile: '#24170F', icon: '#E8A872', ink: '#E8A872' };
 

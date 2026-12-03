@@ -108,5 +108,7 @@ export type FamilyLink = { familyId: string; babyName: string | null; active: bo
 export type Settings = {
   units: 'oz' | 'ml';
   use24h: boolean;
+  /** Light or dark; 'system' follows the phone. Night Mode overrides it. */
+  appearance: 'system' | 'light' | 'dark';
   nightMode: boolean;
 };

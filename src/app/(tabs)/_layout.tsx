@@ -12,7 +12,7 @@ import { fonts } from '@/theme/tokens';
 const TAB_BAR_HEIGHT = 64;
 
 export default function TabsLayout() {
-  const { c, night } = useTheme();
+  const { c, dark } = useTheme();
   const insets = useSafeAreaInsets();
 
   const barHeight = TAB_BAR_HEIGHT + insets.bottom;
@@ -21,7 +21,7 @@ export default function TabsLayout() {
       <Tabs
         screenOptions={{
           headerShown: false,
-          tabBarActiveTintColor: night ? c.ink : c.primary,
+          tabBarActiveTintColor: dark ? c.ink : c.primary,
           tabBarInactiveTintColor: c.muted,
           tabBarStyle: { backgroundColor: c.surface, borderTopColor: c.line, height: barHeight, paddingTop: 6 },
           tabBarLabelStyle: { fontFamily: fonts['800'], fontSize: 11 },
@@ -42,7 +42,7 @@ export default function TabsLayout() {
 /** Center [+] — opens the Quick Add sheet instead of a tab page (spec §1). */
 function AddButton() {
   const router = useRouter();
-  const { c, night } = useTheme();
+  const { c, dark } = useTheme();
   const me = useMe();
   if (!canLog(me)) return <View style={{ flex: 1 }} />;
   return (
@@ -67,7 +67,7 @@ function AddButton() {
           elevation: 6,
         })}
       >
-        <Icon name="plus" size={28} color={night ? c.onPrimary : '#FFFFFF'} strokeWidth={2.6} />
+        <Icon name="plus" size={28} color={dark ? c.onPrimary : '#FFFFFF'} strokeWidth={2.6} />
       </Pressable>
     </View>
   );

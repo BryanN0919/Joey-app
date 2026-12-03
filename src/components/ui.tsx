@@ -171,7 +171,7 @@ export function IconButton({ icon, label, onPress, color }: { icon: IconName; la
 // ---------- choices ----------
 
 export function Chip({ label, selected, onPress, color }: { label: string; selected: boolean; onPress: () => void; color: string }) {
-  const { c, night } = useTheme();
+  const { c, dark } = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
@@ -190,7 +190,7 @@ export function Chip({ label, selected, onPress, color }: { label: string; selec
         borderColor: c.chipOff,
       }}
     >
-      <T size={14} weight={selected ? '800' : '700'} color={selected ? (night ? '#0E0A08' : '#FFFFFF') : c.ink}>
+      <T size={14} weight={selected ? '800' : '700'} color={selected ? (dark ? '#0E0A08' : '#FFFFFF') : c.ink}>
         {label}
       </T>
     </Pressable>
@@ -234,7 +234,7 @@ export function Segmented<V extends string>({
   value: V;
   onChange: (v: V) => void;
 }) {
-  const { c } = useTheme();
+  const { c, dark } = useTheme();
   return (
     <View accessibilityRole="tablist" style={{ flexDirection: 'row', backgroundColor: c.segmentTrack, borderRadius: 16, padding: 4 }}>
       {options.map((o) => {
@@ -245,7 +245,7 @@ export function Segmented<V extends string>({
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
             onPress={() => onChange(o.value)}
-            style={{ flex: 1, minHeight: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? c.surface : 'transparent' }}
+            style={{ flex: 1, minHeight: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? (dark ? c.chipOff : c.surface) : 'transparent' }}
           >
             <T size={15} weight="800">
               {o.label}
@@ -389,11 +389,11 @@ export function Sheet({ children, title, icon, color, tile, onSave, saveLabel = 
 }
 
 export function LoggedBy({ name, extra }: { name: string; extra?: string }) {
-  const { c, night } = useTheme();
+  const { c, dark } = useTheme();
   return (
     <Row>
-      <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: night ? c.chipOff : '#FBE2CE', alignItems: 'center', justifyContent: 'center' }}>
-        <T size={12} weight="800" color={night ? c.ink : '#8A4210'}>
+      <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: dark ? c.chipOff : '#FBE2CE', alignItems: 'center', justifyContent: 'center' }}>
+        <T size={12} weight="800" color={dark ? c.ink : '#8A4210'}>
           {name.slice(0, 1).toUpperCase()}
         </T>
       </View>

@@ -6,15 +6,15 @@ import { T } from './ui';
 
 /** Horizontal 24h bar: sleep blocks, feed ticks, diaper dots and a "now" line (spec S-HOME-01). */
 export function DayBar({ entries, dayStart, now }: { entries: AnyEntry[]; dayStart: number; now: number }) {
-  const { c, cat, night } = useTheme();
+  const { c, cat, dark } = useTheme();
   const pct = (t: number) => `${Math.min(100, Math.max(0, ((t - dayStart) / DAY) * 100))}%` as const;
-  const sleepColor = night ? cat('sleep').icon : '#8E92DE';
+  const sleepColor = dark ? cat('sleep').icon : '#8E92DE';
 
   return (
     <View style={{ gap: 6 }}>
       <View
         accessibilityLabel="Today at a glance"
-        style={{ height: 30, borderRadius: 8, backgroundColor: night ? c.segmentTrack : '#F1EEE8', overflow: 'hidden' }}
+        style={{ height: 30, borderRadius: 8, backgroundColor: dark ? c.segmentTrack : '#F1EEE8', overflow: 'hidden' }}
       >
         {entries
           .filter((e) => e.type === 'sleep')

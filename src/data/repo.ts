@@ -51,7 +51,7 @@ function toEntry(r: EntryRow): AnyEntry {
 
 // ---------- settings ----------
 
-export const DEFAULT_SETTINGS: Settings = { units: 'oz', use24h: false, nightMode: false };
+export const DEFAULT_SETTINGS: Settings = { units: 'oz', use24h: false, appearance: 'system', nightMode: false };
 
 export async function getSettings(db: SQLiteDatabase): Promise<Settings> {
   const rows = await db.getAllAsync<{ key: string; value: string }>('SELECT key, value FROM settings');

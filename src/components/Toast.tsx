@@ -13,7 +13,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const opacity = useRef(new Animated.Value(0)).current;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const insets = useSafeAreaInsets();
-  const { c, night } = useTheme();
+  const { c, dark } = useTheme();
 
   const hide = useCallback(() => {
     Animated.timing(opacity, { toValue: 0, duration: 180, useNativeDriver: true }).start(() => setMsg(null));
@@ -47,7 +47,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             style={{
               minHeight: 52,
               borderRadius: 18,
-              backgroundColor: night ? c.chipOff : '#1E2230',
+              backgroundColor: dark ? c.chipOff : '#1E2230',
               paddingLeft: 16,
               paddingRight: 6,
               flexDirection: 'row',
@@ -55,7 +55,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               justifyContent: 'space-between',
             }}
           >
-            <T size={15} weight="800" color={night ? c.ink : '#FFFFFF'} style={{ flex: 1 }}>
+            <T size={15} weight="800" color={dark ? c.ink : '#FFFFFF'} style={{ flex: 1 }}>
               {msg.text}
             </T>
             {msg.actionLabel ? (
@@ -67,7 +67,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 }}
                 style={{ minHeight: 44, paddingHorizontal: 14, justifyContent: 'center' }}
               >
-                <T size={15} weight="800" color={night ? c.ink : '#F7C9A0'}>
+                <T size={15} weight="800" color={dark ? c.ink : '#F7C9A0'}>
                   {msg.actionLabel}
                 </T>
               </Pressable>

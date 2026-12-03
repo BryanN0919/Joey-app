@@ -22,7 +22,7 @@ export default function SleepHome() {
   const toast = useToast();
   const baby = useBaby();
   const { settings, timer } = useApp();
-  const { c, cat, night } = useTheme();
+  const { c, cat, dark } = useTheme();
   const k = cat('sleep');
   const now = useNow(1000);
   const day = startOfDay(now);
@@ -52,8 +52,8 @@ export default function SleepHome() {
     } else await startSleep(db, baby.id, me);
   };
 
-  const heroFg = night ? c.ink : '#FFFFFF';
-  const heroSoft = night ? c.muted : '#DCDDF6';
+  const heroFg = dark ? c.ink : '#FFFFFF';
+  const heroSoft = dark ? c.muted : '#DCDDF6';
 
   return (
     <Screen bottomPad={sleepTimer ? 200 : 120}>
@@ -66,7 +66,7 @@ export default function SleepHome() {
         </T>
       </View>
 
-      <View style={{ backgroundColor: night ? c.surface : '#3E42A0', borderRadius: 26, padding: 20, gap: 6, overflow: 'hidden', borderWidth: night ? 1 : 0, borderColor: c.line }}>
+      <View style={{ backgroundColor: dark ? c.surface : '#3E42A0', borderRadius: 26, padding: 20, gap: 6, overflow: 'hidden', borderWidth: dark ? 1 : 0, borderColor: c.line }}>
         <View style={{ position: 'absolute', right: -36, top: -34, opacity: 0.12 }}>
           <Icon name="sleep" size={170} color={heroFg} strokeWidth={0.8} />
         </View>
@@ -108,7 +108,7 @@ export default function SleepHome() {
                   `${baby.name} is ${formatAge(baby.birthDate, now)}. Babies this age are often awake about ${band.min}–${band.max} minutes between sleeps. ${baby.name} woke at ${fmt(lastWake!)}, so the window opens at ${fmt(win.start)}.\n\nPersonalized windows that learn from ${baby.name}'s own patterns come with Premium.\n\nGeneral information only, not medical advice.`,
                 )
               }
-              style={{ alignSelf: 'flex-start', minHeight: 44, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1.5, borderColor: night ? c.line : 'rgba(255,255,255,0.6)', flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}
+              style={{ alignSelf: 'flex-start', minHeight: 44, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1.5, borderColor: dark ? c.line : 'rgba(255,255,255,0.6)', flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}
             >
               <Icon name="info" size={16} color={heroFg} strokeWidth={2.4} />
               <T size={14} weight="800" color={heroFg}>
@@ -137,7 +137,7 @@ export default function SleepHome() {
             {sleepTimer ? formatDuration(elapsed(sleepTimer.segments, now)) : lastWake ? formatDuration(now - lastWake) : '—'}
           </T>
         </View>
-        {canLog(person) ? <Button label={sleepTimer ? 'Stop' : 'Start sleep'} icon={sleepTimer ? 'stop' : 'play'} big color={k.icon} textColor={night ? '#0E0A08' : '#FFFFFF'} onPress={onSleep} /> : null}
+        {canLog(person) ? <Button label={sleepTimer ? 'Stop' : 'Start sleep'} icon={sleepTimer ? 'stop' : 'play'} big color={k.icon} textColor={dark ? '#0E0A08' : '#FFFFFF'} onPress={onSleep} /> : null}
       </Row>
 
       <Card style={{ paddingVertical: 10 }}>
@@ -180,7 +180,7 @@ export default function SleepHome() {
         )}
       </Card>
 
-      <Card tint={night ? c.surface : '#F3F1FB'} style={{ gap: 4 }}>
+      <Card tint={dark ? c.surface : '#F3F1FB'} style={{ gap: 4 }}>
         <T size={13} weight="800" color={k.ink}>
           Typical at {formatAge(baby.birthDate, now)}
         </T>

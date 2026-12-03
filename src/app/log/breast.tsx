@@ -29,7 +29,7 @@ export default function LogBreast() {
   const toast = useToast();
   const baby = useBaby();
   const { settings, timer } = useApp();
-  const { c, cat, night } = useTheme();
+  const { c, cat, dark } = useTheme();
   const k = cat('breast');
   const now = useNow();
   const { id: me, name: myName } = useMe();
@@ -93,7 +93,7 @@ export default function LogBreast() {
   const sideButton = (side: Side) => {
     const on = active === side;
     const ms = side === 'left' ? leftMs : rightMs;
-    const fg = on ? (night ? '#0E0A08' : '#FFFFFF') : k.ink;
+    const fg = on ? (dark ? '#0E0A08' : '#FFFFFF') : k.ink;
     return (
       <Pressable
         accessibilityRole="button"
@@ -163,7 +163,7 @@ export default function LogBreast() {
           </Card>
           {t ? (
             <>
-              <Button label="Finish & save feed" big color={k.icon} textColor={night ? '#0E0A08' : '#FFFFFF'} onPress={finish} />
+              <Button label="Finish & save feed" big color={k.icon} textColor={dark ? '#0E0A08' : '#FFFFFF'} onPress={finish} />
               <Button
                 label="Discard timer"
                 variant="ghost"

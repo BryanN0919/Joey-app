@@ -168,6 +168,23 @@ export default function More() {
             ]}
           />
         </View>
+        <View style={{ gap: 8 }}>
+          <T size={15}>Appearance</T>
+          <Segmented
+            value={settings.appearance}
+            onChange={(v) => setSetting(db, 'appearance', v)}
+            options={[
+              { value: 'system', label: 'System' },
+              { value: 'light', label: 'Light' },
+              { value: 'dark', label: 'Dark' },
+            ]}
+          />
+          {settings.nightMode ? (
+            <T size={13} muted>
+              Night Mode is on and overrides this.
+            </T>
+          ) : null}
+        </View>
         <View>
           <ToggleRow label="24-hour time" value={settings.use24h} onChange={(v) => setSetting(db, 'use24h', v)} color={c.primary} />
           <ToggleRow label="Night Mode" value={settings.nightMode} onChange={(v) => setSetting(db, 'nightMode', v)} color={c.primary} last />

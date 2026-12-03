@@ -17,6 +17,7 @@
     "expo-splash-screen": "~58.0.15",
     "expo-sqlite": "~58.0.18",
     "expo-status-bar": "~58.0.5",
+    "expo-system-ui": "~58.0.7",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.88.1",
@@ -40,6 +41,8 @@
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
     "lint": "expo lint",
+    "release:ios": "expo run:ios --configuration Release",
+    "release:android": "expo run:android --variant release",
     "test:rls": "node --env-file=.env.local scripts/test-rls.mjs",
     "dev:code": "node --env-file=.env.local scripts/dev-code.mjs"
   },

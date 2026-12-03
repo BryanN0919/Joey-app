@@ -9,7 +9,8 @@ it in the repo root next to this file. Screen IDs from the spec (S-HOME-01, S-LO
 - **Design:** core-flow screens and design tokens are on a Claude design canvas
   (https://claude.ai/artifact/Sz2EUbVLq7Ktpiijwef24t). Tokens are mirrored in `src/theme/tokens.ts`.
   Look: big soft-tinted category cards, Nunito font, navy primary `#243B6B`, warm ground `#F5F2EC`,
-  plus a dim amber Night Mode. Each of the 14 categories has a fixed tile/icon color (see tokens).
+  a navy/orange dark look (follows the phone by default; Appearance in More), plus a dim amber Night Mode.
+  In components use `dark` from `useTheme()` for contrast; it is true for the dark look and Night Mode. Each of the 14 categories has a fixed tile/icon color (see tokens).
 - **Build step 2** (accounts, sync, caregiver sharing) is on branch `step-2-sync`; see Backend below.
 - **Build step 1 is done**: the app shell. Setup, Home, Quick Add, Sleep/Breast/Bottle/Diaper
   log sheets (timer, manual, edit, delete), Timeline (list + 24h view), Sleep tab (age-based nap window),
@@ -62,4 +63,6 @@ npm test                  # includes the real server SQL, run in-process
 npm run lint
 npm run test:rls          # permission check on the hosted project (throwaway users)
 npm run dev:code -- <email>  # sign-in code without sending email
+npm run release:ios       # release build on the simulator (needs CocoaPods and free disk); shows the real launch screen
+npm run release:android
 ```

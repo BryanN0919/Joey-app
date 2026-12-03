@@ -32,7 +32,7 @@ export default function Timeline() {
   const toast = useToast();
   const baby = useBaby();
   const { settings } = useApp();
-  const { c, cat, night } = useTheme();
+  const { c, cat, dark } = useTheme();
   const now = useNow(30_000);
   const today = startOfDay(now);
   const [day, setDay] = useState(today);
@@ -188,8 +188,8 @@ export default function Timeline() {
                     </T>
                   ) : null}
                 </View>
-                <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: night ? c.chipOff : '#FBE2CE', alignItems: 'center', justifyContent: 'center' }}>
-                  <T size={12} weight="800" color={night ? c.ink : '#8A4210'}>
+                <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: dark ? c.chipOff : '#FBE2CE', alignItems: 'center', justifyContent: 'center' }}>
+                  <T size={12} weight="800" color={dark ? c.ink : '#8A4210'}>
                     {e.createdBy.slice(0, 1).toUpperCase()}
                   </T>
                 </View>
