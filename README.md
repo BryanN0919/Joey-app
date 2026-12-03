@@ -75,7 +75,6 @@ npx expo start      # dev server
 - Other categories: solids, pumping, growth, medicine, temperature, symptom, doctor, activity, note, milestone
 - Reminders and notifications, insights and reports, paywall
 - Native extras: Live Activities / ongoing timer notification, widgets, Watch, Siri, Quick Settings tiles
-- App icon and splash still use the Expo template images. Swap in the Joey kangaroo logo in `assets/`.
 - Before store builds: register the app ID `app.joeytracker.mobile` with Apple and Google.
 
 General information only, not medical advice.
