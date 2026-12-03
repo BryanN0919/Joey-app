@@ -8,10 +8,10 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.bryann0919.joey"
+      "bundleIdentifier": "app.joeytracker.mobile"
     },
     "android": {
-      "package": "com.bryann0919.joey",
+      "package": "app.joeytracker.mobile",
       "adaptiveIcon": {
         "backgroundColor": "#F5F2EC",
         "foregroundImage": "./assets/android-icon-foreground.png",

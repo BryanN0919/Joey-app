@@ -539,4 +539,5 @@ Suggested build order
 - Is Wear OS wanted at all?
 - Is Premium per family (proposed) or per caregiver?
 - Free tier "1 extra caregiver" — still right now that sharing runs on your servers and costs money per user?
-- App and store names, bundle IDs, and who owns the developer accounts (Apple Developer Program and Google Play Console are separate sign-ups).
+- DECIDED (step 2): App ID is app.joeytracker.mobile on both platforms (not yet registered with Apple or Google).
+- App and store names, and who owns the developer accounts (Apple Developer Program and Google Play Console are separate sign-ups).
