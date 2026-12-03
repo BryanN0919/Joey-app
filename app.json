@@ -25,7 +25,22 @@
     "plugins": [
       "expo-router",
       "expo-sqlite",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/joey-logo.png",
+          "imageWidth": 260,
+          "backgroundColor": "#F9FBFD",
+          "dark": {
+            "image": "./assets/joey-logo.png",
+            "backgroundColor": "#061323"
+          },
+          "android": {
+            "imageWidth": 150
+          }
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": false
