@@ -60,6 +60,28 @@ export type SolidFood = {
   severity?: Severity;
   /** Worked out when the meal is saved. */
   firstTime?: boolean;
+  /** From a barcode scan or food search: a copy, so later label changes don't rewrite the past. */
+  product?: FoodProduct;
+  /** Roughly how much was eaten, for nutrient totals. */
+  grams?: number;
+};
+
+/** Nutrients per 100 g. Any can be missing: labels and databases list different ones. */
+export type Nutrients = Partial<Record<NutrientKey, number>>;
+export type NutrientKey = 'kcal' | 'protein' | 'fat' | 'carbs' | 'sugars' | 'fiber' | 'sodium' | 'iron' | 'zinc' | 'calcium' | 'vitaminC' | 'vitaminD';
+/** Allergens parents are usually asked to introduce one at a time. */
+export type Allergen = 'milk' | 'egg' | 'peanut' | 'treeNut' | 'soy' | 'wheat' | 'fish' | 'shellfish' | 'sesame';
+
+export type FoodProduct = {
+  source: 'off' | 'usda';
+  /** Barcode for packaged food, database id for generic food. */
+  code: string;
+  name: string;
+  brand?: string;
+  per100g: Nutrients;
+  /** The label's serving, e.g. { grams: 113, label: '1 pouch' }. */
+  serving?: { grams: number; label: string };
+  allergens?: Allergen[];
 };
 export type SolidsData = { meal?: 'breakfast' | 'lunch' | 'dinner' | 'snack'; foods: SolidFood[] };
 

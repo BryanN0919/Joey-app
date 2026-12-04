@@ -41,6 +41,8 @@ const PATHS: Record<string, string> = {
   clock: 'M12 7v5l3 2',
   minus: 'M5 12h14',
   lock: 'M8 11V8a4 4 0 0 1 8 0v3',
+  scan: 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 8v8M11 8v8M14 8v8M17 8v8',
+  search: 'M17 10.5a6.5 6.5 0 1 1-13 0a6.5 6.5 0 1 1 13 0z M15.2 15.2L20 20',
 };
 
 export type IconName = keyof typeof PATHS | CategoryKey;

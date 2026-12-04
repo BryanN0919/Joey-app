@@ -63,6 +63,8 @@ tests/                   logic tests
 
 Entries are saved on the phone first and synced when there's a connection (`src/data/sync/`).
 The server side is in `supabase/migrations/`.
+Food lookups (barcode scan and food search in Solids) use the Edge Function in `supabase/functions/food-lookup/`:
+`npx supabase functions deploy food-lookup` and `npx supabase secrets set FDC_API_KEY=…` (free key from USDA FoodData Central).
 
 ## Scripts
 

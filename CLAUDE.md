@@ -29,6 +29,11 @@ it in the repo root next to this file. Screen IDs from the spec (S-HOME-01, S-LO
   Screens: `src/app/reminders/` (list with quiet hours and timer alerts, create/edit). Medicine and doctor sheets offer a prefilled
   reminder. Permission is asked when the first reminder is saved. Not yet: server push (another caregiver's log moves a
   reminder only after this phone syncs), Android exact alarms, iOS Time Sensitive, the onboarding primer.
+- **Food scanning, phase A** (branch `reminders`; not yet tested on phones). The Solids sheet can scan a
+  barcode (`expo-camera`) or look a food up; `src/components/FoodFinder.tsx`, client `src/data/food.ts`. Lookups go
+  through the Edge Function `supabase/functions/food-lookup/` (Open Food Facts, then USDA FoodData Central; secret `FDC_API_KEY`),
+  one self-contained file that the tests also load. A copy of the product and the grams eaten are saved in the meal entry;
+  maths and allergens are in `src/lib/nutrition.ts`. No intake targets or "missing nutrient" advice yet (phase B/C need dietitian review).
 - **Expo SDK 58**: the App Store / Play Store Expo Go is 58.0.5 (checked 2026-12-02). Expo Go runs one SDK at a
   time, so check the store version before changing SDK. Expo Go requires being logged in (`npx expo login` + the app).
   `overrides` in `package.json` pins reanimated/worklets to the SDK's versions; update them with the SDK.

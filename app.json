@@ -36,6 +36,14 @@
         }
       ],
       [
+        "expo-camera",
+        {
+          "cameraPermission": "Joey uses the camera to scan barcodes on baby food, to fill in its name and nutrition.",
+          "recordAudioAndroid": false,
+          "microphonePermission": false
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "image": "./assets/joey-logo.png",

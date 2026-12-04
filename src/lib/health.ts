@@ -1,4 +1,5 @@
 // General guidance only. Every screen that shows these adds "General information only, not medical advice."
+import { cleanProduct } from './nutrition';
 import type { Entry, MedicineData, SolidFood, SolidsData, TemperatureData } from '../data/types';
 import { HOUR, parseISODate } from './time';
 import { toTemp } from './units';
@@ -63,6 +64,8 @@ export function cleanSolids(data: SolidsData, meals: Entry<'solids'>[], time: nu
       amount: f.amount,
       reaction: f.reaction,
       firstTime: isFirstTime(meals, f.name, time, excludeId) || undefined,
+      ...(f.product ? { product: cleanProduct(f.product) } : {}),
+      ...(f.grams && f.grams > 0 ? { grams: Math.round(f.grams * 10) / 10 } : {}),
       ...(f.allergic ? { allergic: true, symptoms: f.symptoms, severity: f.severity } : {}),
     }),
   );
