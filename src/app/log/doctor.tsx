@@ -26,6 +26,16 @@ export default function LogDoctor() {
     setFollowUp(e.data.followUpDate ? (parseISODate(e.data.followUpDate)?.getTime() ?? null) : null);
   });
 
+  /** A new or moved follow-up date: offer a reminder for it (S-REM-02, prefilled). */
+  const followUpAction = () => {
+    if (followUp === null || form.entry?.data.followUpDate === toISODate(new Date(followUp))) return undefined;
+    const at = new Date(followUp);
+    at.setHours(9, 0, 0, 0);
+    if (at.getTime() <= Date.now()) return undefined;
+    const title = provider.trim() ? `Follow-up with ${provider.trim()}` : 'Follow-up visit';
+    return { actionLabel: 'Remind me', onAction: () => router.push({ pathname: '/reminders/edit', params: { type: 'appointment', title, at: String(at.getTime()) } }) };
+  };
+
   const save = () =>
     form.save(
       {
@@ -35,7 +45,7 @@ export default function LogDoctor() {
         followUpDate: followUp ? toISODate(new Date(followUp)) : undefined,
       },
       form.id ? 'Visit updated' : 'Visit logged',
-      { action: form.id ? undefined : { actionLabel: 'Add measurements', onAction: () => router.push({ pathname: '/log/growth', params: { at: 'doctor', time: String(form.time) } }) } },
+      { action: followUpAction() ?? (form.id ? undefined : { actionLabel: 'Add measurements', onAction: () => router.push({ pathname: '/log/growth', params: { at: 'doctor', time: String(form.time) } }) }) },
     );
 
   return (

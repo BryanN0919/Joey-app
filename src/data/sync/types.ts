@@ -1,4 +1,4 @@
-export const TABLES = ['families', 'caregivers', 'babies', 'entries', 'active_timers'] as const;
+export const TABLES = ['families', 'caregivers', 'babies', 'entries', 'active_timers', 'reminders'] as const;
 export type Table = (typeof TABLES)[number];
 export type Row = Record<string, any> & { id: string };
 export type PushResult = { table: Table; id: string; status: 'ok' | 'stale' | 'rejected'; reason: string | null; row: Row | null };

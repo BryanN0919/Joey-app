@@ -9,6 +9,7 @@ import { subscribe } from '../events';
 import { deleteAllData, getBaby } from '../repo';
 import { useLiveQuery } from '../hooks';
 import { supabase } from '../supabase';
+import { clearSchedule } from '../notifications';
 import { supabaseApi } from './api';
 import { pendingCounts, retryRefused, syncOnce } from './engine';
 
@@ -41,7 +42,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>('idle');
   const [checkedFor, setCheckedFor] = useState<string | null>(null);
   const [foundBaby, setFoundBaby] = useState(false);
-  const counts = useLiveQuery(pendingCounts, ['entries', 'timers', 'babies', 'family'], [status]);
+  const counts = useLiveQuery(pendingCounts, ['entries', 'timers', 'babies', 'family', 'reminders'], [status]);
 
   const target = useRef<string | null>(null);
   const inFlight = useRef<Promise<void> | null>(null);
@@ -163,6 +164,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
         while (inFlight.current) await inFlight.current;
         setCheckedFor(null); // the next sign-in has to look its families up again
         await deleteAllData(db);
+        await clearSchedule();
       },
     }),
     [status, accountId, checkedFor, foundBaby, baby, counts, signOut, db],

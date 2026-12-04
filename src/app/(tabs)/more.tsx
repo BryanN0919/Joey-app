@@ -147,6 +147,7 @@ export default function More() {
 
       <SectionLabel>Family</SectionLabel>
       <Button label="Caregivers and invites" variant="outline" onPress={() => router.push('/family')} />
+      <Button label="Reminders and notifications" icon="clock" variant="outline" onPress={() => router.push('/reminders')} />
 
       <SectionLabel>You</SectionLabel>
       <Card style={{ paddingVertical: 2 }}>

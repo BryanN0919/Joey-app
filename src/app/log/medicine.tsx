@@ -1,21 +1,26 @@
 import { useState } from 'react';
+import { useRouter } from 'expo-router';
 import { Alert, View } from 'react-native';
 import { Card, Chip, ChipGroup, T } from '@/components/ui';
 import { Field, LogSheet, Tip, asOptions, useLogForm } from '@/components/log';
 import { TextField } from '@/components/TextField';
 import { TimeField } from '@/components/TimeField';
+import { useMe } from '@/data/AppState';
 import { useLiveQuery, useNow } from '@/data/hooks';
-import { entriesOfType } from '@/data/repo';
+import { entriesOfType, getReminders } from '@/data/repo';
 import type { MedicineData } from '@/data/types';
 import { checkDose, savedMedicines } from '@/lib/health';
+import { canLog } from '@/lib/permissions';
 import { formatAgo, formatClock, formatShortDate, startOfDay } from '@/lib/time';
 import { parseNumber } from '@/lib/units';
 import { useTheme } from '@/theme/theme';
 
 const UNITS = asOptions(['ml', 'mg', 'drops', 'tablet', 'IU']) as { value: MedicineData['unit']; label: string }[];
 
-/** S-LOG-MED. Dose reminders come with notifications (step 3). */
+/** S-LOG-MED. Saving with a minimum gap offers a dose reminder. */
 export default function LogMedicine() {
+  const router = useRouter();
+  const me = useMe();
   const k = useTheme().cat('medicine');
   const now = useNow(30_000);
   const [name, setName] = useState('');
@@ -30,6 +35,7 @@ export default function LogMedicine() {
   });
   const babyId = form.baby.id;
   const history = useLiveQuery(async (d) => ({ babyId, doses: await entriesOfType(d, babyId, 'medicine') }), ['entries'], [babyId]);
+  const reminders = useLiveQuery(getReminders, ['reminders'], []);
   const doses = history?.babyId === babyId ? history.doses : undefined; // never check against a sibling's doses
 
   const saved = savedMedicines(doses ?? []);
@@ -50,7 +56,13 @@ export default function LogMedicine() {
 
   const save = () => {
     if (!amount) return;
-    const write = () => form.save({ name: name.trim(), dose: amount, unit, minHours }, form.id ? 'Medicine updated' : `${name.trim()} logged`);
+    // A gap from the label: offer a reminder for the next dose, unless one is already set up.
+    const hasReminder = (reminders ?? []).some((r) => r.type === 'medicine' && r.babyId === babyId && r.data.medicine?.name.trim().toLowerCase() === name.trim().toLowerCase());
+    const action =
+      !form.id && minHours && canLog(me) && !hasReminder
+        ? { actionLabel: 'Remind me', onAction: () => router.push({ pathname: '/reminders/edit', params: { type: 'medicine', name: name.trim(), dose: String(amount), unit, every: String(minHours) } }) }
+        : undefined;
+    const write = () => form.save({ name: name.trim(), dose: amount, unit, minHours }, form.id ? 'Medicine updated' : `${name.trim()} logged`, { action });
     if (!check.tooSoon) return write();
     Alert.alert('Less than the minimum time between doses', `Another dose of ${name.trim()} is logged within ${minHours} hours of this one. Check before giving more.`, [
       { text: 'Go back', style: 'cancel' },

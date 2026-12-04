@@ -335,3 +335,31 @@ test('babies: someone who can only log cannot add a baby, even past the app', as
   assert.equal((await repo.getBabies(a.db)).length, 1);
   assert.equal((await pendingCounts(b.db)).refused, 1);
 });
+
+test('reminders: one made on a phone reaches the family; someone who can only log changes only their own', async () => {
+  const { a, b, baby } = await family('log');
+  const mom = (await a.me()).id;
+  const dad = (await b.me()).id;
+  const moms = await repo.saveReminder(a.db, { babyId: baby, type: 'feed', data: { every: 3 }, recipients: [mom] }, mom);
+  await a.sync();
+  await b.sync();
+  const [r] = await repo.getReminders(b.db);
+  assert.deepEqual([r.id, r.type, r.data, r.recipients, r.enabled, r.createdById], [moms, 'feed', { every: 3 }, [mom], true, mom]);
+
+  // Dad turns off Mom's reminder (refused and undone) and adds his own (kept).
+  await repo.setReminderEnabled(b.db, moms, false);
+  const dads = await repo.saveReminder(b.db, { babyId: baby, type: 'medicine', data: { every: 6, medicine: { name: 'Vitamin D', dose: 1, unit: 'ml' } }, recipients: [] }, dad);
+  await b.sync();
+  assert.deepEqual(await pendingCounts(b.db), { waiting: 0, refused: 0 });
+  assert.equal((await repo.getReminders(b.db)).find((x) => x.id === moms)!.enabled, true);
+  await a.sync();
+  const both = await repo.getReminders(a.db);
+  assert.deepEqual(both.map((x) => x.id).sort(), [moms, dads].sort());
+  assert.equal(both.find((x) => x.id === moms)!.enabled, true);
+
+  // Mom (full access) deletes Dad's; it goes from every phone.
+  await repo.deleteReminder(a.db, dads);
+  await a.sync();
+  await b.sync();
+  assert.deepEqual((await repo.getReminders(b.db)).map((x) => x.id), [moms]);
+});

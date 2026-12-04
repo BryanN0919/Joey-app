@@ -193,6 +193,47 @@ export type Settings = {
   /** Light or dark; 'system' follows the phone. Night Mode overrides it. */
   appearance: 'system' | 'light' | 'dark';
   nightMode: boolean;
+  /** Reminders wait until quiet hours end, unless they're marked to come through anyway. */
+  quietHours: boolean;
+  quietStart: string; // "HH:MM"
+  quietEnd: string;
+  /** "Sleep timer running 4h — still asleep?" and the like. */
+  timerAlerts: boolean;
 };
 
 export type Units = Pick<Settings, 'units' | 'weight' | 'length' | 'temperature'>;
+
+// ---------- reminders (spec §8) ----------
+
+export type ReminderType = 'feed' | 'diaper' | 'pump' | 'medicine' | 'nap' | 'appointment' | 'custom';
+
+export type ReminderData = {
+  /** Text for custom and appointment reminders. */
+  title?: string;
+  /** Hours after the last feed, diaper, pump or dose. */
+  every?: number;
+  /** Daily times, "HH:MM". */
+  times?: string[];
+  /** Days of the week for daily times, 0 = Sunday. Empty or missing = every day. */
+  days?: number[];
+  /** One-off time (appointments). */
+  at?: number;
+  /** Minutes before the age-based nap window opens. */
+  lead?: number;
+  /** Which medicine, and the dose "Mark given" logs. */
+  medicine?: { name: string; dose: number; unit: MedicineData['unit'] };
+  /** Fires during quiet hours too (medicine by default). */
+  loud?: boolean;
+};
+
+export type Reminder = {
+  id: string;
+  babyId: string;
+  type: ReminderType;
+  data: ReminderData;
+  /** Caregiver ids whose phones get it; empty = everyone. */
+  recipients: string[];
+  enabled: boolean;
+  createdById: string;
+  updatedAt: number;
+};

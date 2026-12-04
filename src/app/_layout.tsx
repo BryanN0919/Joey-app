@@ -12,6 +12,8 @@ import { DATABASE_NAME, migrateDbIfNeeded } from '@/data/db';
 import { SyncProvider, useSync } from '@/data/sync/SyncProvider';
 import { canLog, canManage } from '@/lib/permissions';
 import { STAGE_START, stageFor } from '@/lib/stage';
+import { clearSchedule } from '@/data/notifications';
+import { NotificationsHost } from '@/components/NotificationsHost';
 import { ToastProvider } from '@/components/Toast';
 import { ThemeProvider, useTheme } from '@/theme/theme';
 
@@ -68,9 +70,14 @@ function AppStack() {
   const stage = stageFor({ accountId: account?.id ?? null, hasBaby: !!baby, ownerId: me?.accountId ?? null, checked });
   const start = STAGE_START[stage];
   const sheet = { presentation: 'modal' as const, contentStyle: { backgroundColor: c.ground } };
+  // Signed out, removed or deleted: nothing of the family may pop up any more.
+  useEffect(() => {
+    if (stage !== 'home') clearSchedule();
+  }, [stage]);
   return (
     <>
       <StatusBar style={dark ? 'light' : 'dark'} />
+      {stage === 'home' ? <NotificationsHost /> : null}
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.ground } }}>
         <Stack.Protected guard={stage === 'home'} redirectTo={start}>
           <Stack.Screen name="(tabs)" />
@@ -78,6 +85,8 @@ function AppStack() {
           <Stack.Screen name="family/invite" />
           <Stack.Screen name="family/[id]" />
           <Stack.Screen name="baby/switch" options={sheet} />
+          <Stack.Screen name="reminders/index" />
+          <Stack.Screen name="reminders/edit" options={sheet} />
         </Stack.Protected>
         <Stack.Protected guard={stage === 'home' && !!me && canManage(me)} redirectTo={start}>
           <Stack.Screen name="baby/add" options={sheet} />

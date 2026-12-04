@@ -1,7 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 export const DATABASE_NAME = 'joey.db';
-const DATABASE_VERSION = 2;
+const DATABASE_VERSION = 3;
 
 /**
  * Local-first schema. Every synced table carries created/updated/deleted timestamps and a
@@ -74,6 +74,13 @@ export async function migrateDbIfNeeded(db: SQLiteDatabase) {
       await db.execAsync('ROLLBACK').catch(() => {});
       throw err;
     }
+  }
+
+  if (current < 3) {
+    await db.execAsync(`BEGIN IMMEDIATE; ${V3} PRAGMA user_version = 3; COMMIT;`).catch(async (err) => {
+      await db.execAsync('ROLLBACK').catch(() => {});
+      throw err;
+    });
   }
 }
 
@@ -154,4 +161,24 @@ const V2 = `
     SELECT t.id, c.family_id, t.baby_id, t.type, t.segments, c.id, t.updated_at, t.updated_at
     FROM active_timers_v1 t, caregivers c;
   DROP TABLE active_timers_v1;
+`;
+
+/** Version 3: reminders, synced like entries. Each phone schedules its own notifications from them. */
+const V3 = `
+  CREATE TABLE reminders (
+    id TEXT PRIMARY KEY NOT NULL,
+    family_id TEXT NOT NULL,
+    baby_id TEXT NOT NULL,
+    type TEXT NOT NULL,
+    data TEXT NOT NULL,
+    recipients TEXT NOT NULL DEFAULT '[]',
+    enabled INTEGER NOT NULL DEFAULT 1,
+    created_by TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    deleted_at INTEGER,
+    version INTEGER NOT NULL DEFAULT 1,
+    synced INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE INDEX idx_reminders_family ON reminders (family_id);
 `;

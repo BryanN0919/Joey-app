@@ -29,6 +29,13 @@
       "expo-sqlite",
       "expo-font",
       [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#243B6B"
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "image": "./assets/joey-logo.png",

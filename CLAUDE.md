@@ -23,6 +23,12 @@ it in the repo root next to this file. Screen IDs from the spec (S-HOME-01, S-LO
 - **Several babies per family**. `useBaby()` is the one being shown, `useApp().babies` is all
   of them; the choice is per phone (settings key `baby:<family id>`). `timer(type)` is the shown baby's, `timers` is everyone's.
   Every log sheet starts with `<SheetBaby />` so it's clear who an entry is for. Not yet: per-baby caregiver access, all names in invite previews.
+- **Reminders and notifications** (branch `reminders`, step 3 started; not yet tested on phones). Reminders are a synced
+  table (`supabase/migrations/20261204000000_reminders.sql`); each phone works out its own notifications from them with
+  the pure planner `src/lib/reminders.ts` and `NotificationsHost` schedules them (`src/data/notifications.ts`, local only, "joey:" ids).
+  Screens: `src/app/reminders/` (list with quiet hours and timer alerts, create/edit). Medicine and doctor sheets offer a prefilled
+  reminder. Permission is asked when the first reminder is saved. Not yet: server push (another caregiver's log moves a
+  reminder only after this phone syncs), Android exact alarms, iOS Time Sensitive, the onboarding primer.
 - **Expo SDK 58**: the App Store / Play Store Expo Go is 58.0.5 (checked 2026-12-02). Expo Go runs one SDK at a
   time, so check the store version before changing SDK. Expo Go requires being logged in (`npx expo login` + the app).
   `overrides` in `package.json` pins reanimated/worklets to the SDK's versions; update them with the SDK.
@@ -57,7 +63,7 @@ it in the repo root next to this file. Screen IDs from the spec (S-HOME-01, S-LO
 
 Before anyone outside the Supabase team can sign in: custom SMTP. Before store builds: Apple/Google sign-in,
 registering the app ID `app.joeytracker.mobile` with Apple and Google, https invite links (need a domain), privacy review.
-Then step 3: reminders/notifications, insights, paywall (one subscription layer across both stores),
+Then the rest of step 3: server push for reminders, insights, paywall (one subscription layer across both stores),
 then native extras (Live Activities / Android ongoing notification, widgets, Watch, Siri, Quick Settings).
 Open decisions are listed in spec §18.
 

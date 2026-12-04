@@ -1,7 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { randomUUID } from 'expo-crypto';
 import { notifyChange } from './events';
-import type { ActiveTimer, AnyEntry, Baby, Caregiver, Entry, EntryDataMap, EntryType, FamilyLink, Me, Segment, Settings, TimerType } from './types';
+import type { ActiveTimer, AnyEntry, Reminder, ReminderData, ReminderType, Baby, Caregiver, Entry, EntryDataMap, EntryType, FamilyLink, Me, Segment, Settings, TimerType } from './types';
 
 // ---------- rows ----------
 
@@ -51,7 +51,7 @@ function toEntry(r: EntryRow): AnyEntry {
 
 // ---------- settings ----------
 
-export const DEFAULT_SETTINGS: Settings = { units: 'oz', weight: 'lb', length: 'in', temperature: 'F', use24h: false, appearance: 'system', nightMode: false };
+export const DEFAULT_SETTINGS: Settings = { units: 'oz', weight: 'lb', length: 'in', temperature: 'F', use24h: false, appearance: 'system', nightMode: false, quietHours: false, quietStart: '22:00', quietEnd: '06:00', timerAlerts: true };
 
 export async function getSettings(db: SQLiteDatabase): Promise<Settings> {
   const rows = await db.getAllAsync<{ key: string; value: string }>('SELECT key, value FROM settings');
@@ -197,11 +197,11 @@ export async function removeBaby(db: SQLiteDatabase, id: string): Promise<boolea
   if (babies.length < 2 || !babies.some((b) => b.id === id)) return false;
   const now = Date.now();
   await db.withTransactionAsync(async () => {
-    for (const [table, column] of [['entries', 'baby_id'], ['active_timers', 'baby_id'], ['babies', 'id']]) {
+    for (const [table, column] of [['entries', 'baby_id'], ['active_timers', 'baby_id'], ['reminders', 'baby_id'], ['babies', 'id']]) {
       await db.runAsync(`UPDATE ${table} SET deleted_at = ?, ${BUMP} WHERE ${column} = ? AND deleted_at IS NULL`, now, now, id);
     }
   });
-  for (const t of ['babies', 'timers', 'entries'] as const) notifyChange(t);
+  for (const t of ['babies', 'timers', 'entries', 'reminders'] as const) notifyChange(t);
   return true;
 }
 
@@ -337,6 +337,17 @@ export async function entriesBetween(db: SQLiteDatabase, babyId: string, from: n
   return rows.map(toEntry);
 }
 
+/** Recent entries of these babies, for working out reminders. */
+export async function entriesSince(db: SQLiteDatabase, babyIds: string[], since: number): Promise<AnyEntry[]> {
+  if (!babyIds.length) return [];
+  const rows = await db.getAllAsync<EntryRow>(
+    `${ENTRY} WHERE e.baby_id IN (${babyIds.map(() => '?').join(', ')}) AND e.deleted_at IS NULL AND COALESCE(e.end_time, e.start_time) >= ?`,
+    ...babyIds,
+    since,
+  );
+  return rows.map(toEntry);
+}
+
 export async function lastEntryOfTypes(db: SQLiteDatabase, babyId: string, types: EntryType[]): Promise<AnyEntry | null> {
   const marks = types.map(() => '?').join(', ');
   const r = await db.getFirstAsync<EntryRow>(
@@ -427,13 +438,94 @@ export async function clearTimer(db: SQLiteDatabase, babyId: string, type: Timer
   notifyChange('timers');
 }
 
+// ---------- reminders ----------
+
+type ReminderRow = {
+  id: string;
+  baby_id: string;
+  type: ReminderType;
+  data: string;
+  recipients: string;
+  enabled: number;
+  created_by: string;
+  updated_at: number;
+};
+
+/** Reminders of every baby in the family being shown. */
+export async function getReminders(db: SQLiteDatabase): Promise<Reminder[]> {
+  const rows = await db.getAllAsync<ReminderRow>(
+    `SELECT r.* FROM reminders r JOIN sync_state s ON s.family_id = r.family_id AND s.active = 1
+     JOIN babies b ON b.id = r.baby_id AND b.deleted_at IS NULL
+     WHERE r.deleted_at IS NULL ORDER BY r.created_at`,
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    babyId: r.baby_id,
+    type: r.type,
+    data: JSON.parse(r.data),
+    recipients: JSON.parse(r.recipients),
+    enabled: !!r.enabled,
+    createdById: r.created_by,
+    updatedAt: r.updated_at,
+  }));
+}
+
+export type NewReminder = { babyId: string; type: ReminderType; data: ReminderData; recipients: string[]; enabled?: boolean };
+
+/** Adds a reminder, or changes one when `id` is given. Returns its id. */
+export async function saveReminder(db: SQLiteDatabase, r: NewReminder & { id?: string }, by: string): Promise<string> {
+  const now = Date.now();
+  if (r.id) {
+    await db.runAsync(
+      `UPDATE reminders SET type = ?, data = ?, recipients = ?, enabled = ?, ${BUMP} WHERE id = ? AND deleted_at IS NULL`,
+      r.type,
+      JSON.stringify(r.data),
+      JSON.stringify(r.recipients),
+      r.enabled === false ? 0 : 1,
+      now,
+      r.id,
+    );
+    notifyChange('reminders');
+    return r.id;
+  }
+  const id = randomUUID();
+  await db.runAsync(
+    `INSERT INTO reminders (id, family_id, baby_id, type, data, recipients, enabled, created_by, created_at, updated_at)
+     VALUES (?, COALESCE((SELECT family_id FROM babies WHERE id = ?), ''), ?, ?, ?, ?, ?, ?, ?, ?)`,
+    id,
+    r.babyId,
+    r.babyId,
+    r.type,
+    JSON.stringify(r.data),
+    JSON.stringify(r.recipients),
+    r.enabled === false ? 0 : 1,
+    by,
+    now,
+    now,
+  );
+  notifyChange('reminders');
+  return id;
+}
+
+export async function setReminderEnabled(db: SQLiteDatabase, id: string, enabled: boolean) {
+  await db.runAsync(`UPDATE reminders SET enabled = ?, ${BUMP} WHERE id = ? AND deleted_at IS NULL`, enabled ? 1 : 0, Date.now(), id);
+  notifyChange('reminders');
+}
+
+export async function deleteReminder(db: SQLiteDatabase, id: string) {
+  const now = Date.now();
+  await db.runAsync(`UPDATE reminders SET deleted_at = ?, ${BUMP} WHERE id = ? AND deleted_at IS NULL`, now, now, id);
+  notifyChange('reminders');
+}
+
 // ---------- danger zone ----------
 
 /** Clears this phone only. Units, clock and Night Mode belong to the phone, so they stay. */
 export async function deleteAllData(db: SQLiteDatabase) {
-  await db.execAsync('DELETE FROM entries; DELETE FROM active_timers; DELETE FROM babies; DELETE FROM caregivers; DELETE FROM families; DELETE FROM sync_state;' + `DELETE FROM settings WHERE key LIKE '${BABY_KEY}%';`);
+  await db.execAsync('DELETE FROM reminders; DELETE FROM entries; DELETE FROM active_timers; DELETE FROM babies; DELETE FROM caregivers; DELETE FROM families; DELETE FROM sync_state;' + `DELETE FROM settings WHERE key LIKE '${BABY_KEY}%';`);
   notifyChange('entries');
   notifyChange('timers');
   notifyChange('babies');
   notifyChange('family');
+  notifyChange('reminders');
 }

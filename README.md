@@ -80,8 +80,8 @@ npx expo start      # dev server
 - Apple and Google sign-in; https invite links (need a domain and store builds)
 - Custom SMTP: until it's set up, sign-in emails only reach members of the Supabase team
 - Per-baby caregiver access, every baby's name in the invite preview
-- Photos on entries, milk stash, growth percentiles and charts, medicine and follow-up reminders, milestone animation
-- Reminders and notifications, insights and reports, paywall
+- Photos on entries, milk stash, growth percentiles and charts, milestone animation
+- Server push for reminders (today each phone schedules its own), insights and reports, paywall
 - Native extras: Live Activities / ongoing timer notification, widgets, Watch, Siri, Quick Settings tiles
 - Before store builds: register the app ID `app.joeytracker.mobile` with Apple and Google.
 

@@ -19,17 +19,21 @@ const COLUMNS: Record<Table, string[]> = {
   babies: ['id', 'family_id', 'name', 'birth_date', 'created_at', 'updated_at', 'deleted_at', 'version'],
   entries: ['id', 'family_id', 'baby_id', 'type', 'start_time', 'end_time', 'notes', 'data', 'created_by', 'updated_by', 'created_at', 'updated_at', 'deleted_at', 'version'],
   active_timers: ['id', 'family_id', 'baby_id', 'type', 'segments', 'started_by', 'created_at', 'updated_at', 'deleted_at', 'version'],
+  reminders: ['id', 'family_id', 'baby_id', 'type', 'data', 'recipients', 'enabled', 'created_by', 'created_at', 'updated_at', 'deleted_at', 'version'],
 };
-const JSON_COLUMNS = ['data', 'segments'];
+const JSON_COLUMNS = ['data', 'segments', 'recipients'];
+/** SQLite keeps these as 0/1, the server as true/false. */
+const BOOL_COLUMNS = ['enabled'];
 const TOPICS: Record<Table, Topic[]> = {
   families: ['family'],
   caregivers: ['family', 'entries'],
   babies: ['babies'],
   entries: ['entries'],
   active_timers: ['timers'],
+  reminders: ['reminders'],
 };
 // Babies before the things that point at them.
-const PUSHED: Table[] = ['caregivers', 'babies', 'entries', 'active_timers'];
+const PUSHED: Table[] = ['caregivers', 'babies', 'entries', 'active_timers', 'reminders'];
 
 type Link = { family_id: string; caregiver_id: string; cursors: string; name: string };
 
@@ -166,7 +170,7 @@ async function applyRow(db: SQLiteDatabase, table: Table, row: Row): Promise<boo
     `INSERT INTO ${table} (${cols.join(', ')}, synced) VALUES (${cols.map(() => '?').join(', ')}, 1)
      ON CONFLICT (id) DO UPDATE SET ${cols.slice(1).map((c) => `${c} = excluded.${c}`).join(', ')}, synced = 1
      WHERE ${table}.synced != 0 OR excluded.deleted_at IS NOT NULL`,
-    ...cols.map((c) => (JSON_COLUMNS.includes(c) ? JSON.stringify(row[c]) : (row[c] ?? null))),
+    ...cols.map((c) => (JSON_COLUMNS.includes(c) ? JSON.stringify(row[c]) : BOOL_COLUMNS.includes(c) ? Number(!!row[c]) : (row[c] ?? null))),
   );
   return true;
 }
@@ -174,12 +178,13 @@ async function applyRow(db: SQLiteDatabase, table: Table, row: Row): Promise<boo
 function fromLocal(row: Row): Row {
   const out: Row = { ...row };
   for (const c of JSON_COLUMNS) if (typeof out[c] === 'string') out[c] = JSON.parse(out[c]);
+  for (const c of BOOL_COLUMNS) if (c in out) out[c] = !!out[c];
   return out;
 }
 
 /** This person was removed from the family: none of its data stays on their phone. */
 async function forgetFamily(db: SQLiteDatabase, familyId: string) {
-  for (const t of ['entries', 'active_timers', 'babies', 'caregivers', 'sync_state']) await db.runAsync(`DELETE FROM ${t} WHERE family_id = ?`, familyId);
+  for (const t of ['reminders', 'entries', 'active_timers', 'babies', 'caregivers', 'sync_state']) await db.runAsync(`DELETE FROM ${t} WHERE family_id = ?`, familyId);
   await db.runAsync('DELETE FROM families WHERE id = ?', familyId);
   await db.runAsync(
     'UPDATE sync_state SET active = 1 WHERE family_id = (SELECT family_id FROM sync_state LIMIT 1) AND NOT EXISTS (SELECT 1 FROM sync_state WHERE active = 1)',
@@ -187,7 +192,7 @@ async function forgetFamily(db: SQLiteDatabase, familyId: string) {
 }
 
 export async function pendingCounts(db: SQLiteDatabase): Promise<{ waiting: number; refused: number }> {
-  const parts = ['babies', 'entries', 'active_timers', 'caregivers'].map((t) => `SELECT synced FROM ${t} WHERE synced != 1`);
+  const parts = ['babies', 'entries', 'active_timers', 'caregivers', 'reminders'].map((t) => `SELECT synced FROM ${t} WHERE synced != 1`);
   const r = await db.getFirstAsync<{ waiting: number; refused: number }>(
     `SELECT COALESCE(SUM(synced = 0), 0) AS waiting, COALESCE(SUM(synced = 2), 0) AS refused FROM (${parts.join(' UNION ALL ')})`,
   );
@@ -196,5 +201,5 @@ export async function pendingCounts(db: SQLiteDatabase): Promise<{ waiting: numb
 
 /** Give refused changes another chance, once per app start. */
 export async function retryRefused(db: SQLiteDatabase) {
-  for (const t of ['babies', 'entries', 'active_timers', 'caregivers']) await db.runAsync(`UPDATE ${t} SET synced = 0 WHERE synced = 2`);
+  for (const t of ['babies', 'entries', 'active_timers', 'caregivers', 'reminders']) await db.runAsync(`UPDATE ${t} SET synced = 0 WHERE synced = 2`);
 }
