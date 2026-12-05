@@ -34,6 +34,16 @@ it in the repo root next to this file. Screen IDs from the spec (S-HOME-01, S-LO
   through the Edge Function `supabase/functions/food-lookup/` (Open Food Facts, then USDA FoodData Central; secret `FDC_API_KEY`),
   one self-contained file that the tests also load. A copy of the product and the grams eaten are saved in the meal entry;
   maths and allergens are in `src/lib/nutrition.ts`. No intake targets or "missing nutrient" advice yet (phase B/C need dietitian review).
+- **Fewer taps** (branch `reminders`, not yet tested on phones). One set of quick actions (`src/lib/quicklog.ts`,
+  `src/data/quicklog.ts`) behind: the Home "repeat last feed" tile, `joey://quick?action=…&baby=…` links for Siri/Shortcuts
+  (`src/app/quick.tsx`, list in More → Siri and Shortcuts), the widget buttons and notification buttons. Voice/text logging:
+  `src/app/voice.tsx` → Edge Function `supabase/functions/voice-log/` (Claude, secret `ANTHROPIC_API_KEY`; excluded from tsc
+  because it imports `npm:`) → drafts checked by `src/lib/voice.ts` → confirmed before saving. Uses keyboard dictation for now.
+- **Native extras** (`expo-widgets`): iOS Live Activity for sleep/breast timers (`src/native/TimerActivity.tsx`) and the
+  home/lock-screen widget (`src/native/QuickLogWidget.tsx`), kept current by `src/components/ExtrasHost.tsx`. They need a
+  development or store build: `src/native/index.ts` loads them only when the native module exists, so Expo Go still works.
+  Code inside a `'widget'` function can't use anything outside it (no app imports, hooks or module constants).
+  Android shows a quiet ongoing notification for running timers instead (expo-notifications, works in Expo Go).
 - **Expo SDK 58**: the App Store / Play Store Expo Go is 58.0.5 (checked 2026-12-02). Expo Go runs one SDK at a
   time, so check the store version before changing SDK. Expo Go requires being logged in (`npx expo login` + the app).
   `overrides` in `package.json` pins reanimated/worklets to the SDK's versions; update them with the SDK.

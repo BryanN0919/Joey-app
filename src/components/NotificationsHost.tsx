@@ -87,6 +87,7 @@ export function NotificationsHost() {
       }
       // A plain tap: the most useful screen for it.
       if (category === 'medicine') return router.push('/log/medicine');
+      if (action === 'open-breast' || category === 'breastTimer') return router.push('/log/breast');
       if (category === 'sleepTimer') return router.push('/log/sleep');
       router.navigate('/');
     };

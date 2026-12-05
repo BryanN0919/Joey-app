@@ -13,7 +13,9 @@ import { startSleep, stopSleep, undoStopSleep } from '@/data/actions';
 import { useLiveQuery, useNow } from '@/data/hooks';
 import { usePendingInvite } from '@/data/pendingInvite';
 import { syncText, useSync } from '@/data/sync/SyncProvider';
-import { addEntry, deleteEntry, entriesBetween, lastEntryOfTypes, setSetting } from '@/data/repo';
+import { runQuickAction } from '@/data/quicklog';
+import { entriesBetween, lastEntryOfTypes, setSetting } from '@/data/repo';
+import { repeatLabel, repeatPlan, type QuickAction } from '@/lib/quicklog';
 import type { AnyEntry, Units } from '@/data/types';
 import { canLog } from '@/lib/permissions';
 import { nextNapWindow } from '@/lib/sleep';
@@ -67,11 +69,12 @@ export default function Home() {
     }
   };
 
-  const logWet = async () => {
+  const quick = async (action: QuickAction) => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    const id = await addEntry(db, { babyId: baby.id, type: 'diaper', startTime: Date.now(), data: { kind: 'wet' } }, me);
-    toast({ text: 'Wet diaper logged', actionLabel: 'Undo', onAction: () => deleteEntry(db, id) });
+    const r = await runQuickAction(db, action, baby, me, settings);
+    toast({ text: r.text, ...(r.undo ? { actionLabel: 'Undo', onAction: () => r.undo!() } : {}) });
   };
+  const repeat = breastTimer ? null : repeatPlan(lastFeed);
 
   const nextSide = lastBreast?.type === 'breast' ? (lastBreast.data.lastSide === 'left' ? 'Right' : 'Left') : null;
   const nap = !asleep && lastWake ? nextNapWindow(lastWake, baby.birthDate, now) : null;
@@ -217,7 +220,9 @@ export default function Home() {
             <QuickTile k="breast" label="Breast" onPress={() => router.push('/log/breast')} />
             <QuickTile k="bottle" label="Bottle" onPress={() => router.push('/log/bottle')} />
             <QuickTile k="diaper" label="Diaper" onPress={() => router.push('/log/diaper')} />
-            <QuickTile k="diaper" label="Wet · 1 tap" onPress={logWet} />
+            <QuickTile k="diaper" label="Wet · 1 tap" onPress={() => quick('wet')} />
+            {repeat ? <QuickTile k={repeat.kind} label={repeatLabel(repeat, settings)!} hint="Repeat last feed" onPress={() => quick('feed-again')} /> : null}
+            <QuickTile label="Say it" icon="note" hint="Voice or text" onPress={() => router.push('/voice')} />
             <QuickTile label="More…" icon="plus" onPress={() => router.push('/quick-add')} />
           </View>
         </>
@@ -278,13 +283,13 @@ function Stat({ value, label }: { value: string; label: string }) {
   );
 }
 
-function QuickTile({ k, label, icon, onPress }: { k?: CategoryKey; label: string; icon?: IconName; onPress: () => void }) {
+function QuickTile({ k, label, icon, hint, onPress }: { k?: CategoryKey; label: string; icon?: IconName; hint?: string; onPress: () => void }) {
   const { cat, c } = useTheme();
   const t = k ? cat(k) : null;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={hint ? `${hint}: ${label}` : label}
       onPress={onPress}
       style={({ pressed }) => ({
         width: '31%',
@@ -304,6 +309,11 @@ function QuickTile({ k, label, icon, onPress }: { k?: CategoryKey; label: string
       <T size={14} weight="800" color={t ? t.ink : c.primary}>
         {label}
       </T>
+      {hint ? (
+        <T size={11} weight="700" color={t ? t.ink : c.primary} style={{ opacity: 0.75, marginTop: -4 }}>
+          {hint}
+        </T>
+      ) : null}
     </Pressable>
   );
 }

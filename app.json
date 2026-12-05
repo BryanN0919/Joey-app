@@ -8,7 +8,10 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "app.joeytracker.mobile"
+      "bundleIdentifier": "app.joeytracker.mobile",
+      "infoPlist": {
+        "NSSupportsLiveActivities": true
+      }
     },
     "android": {
       "package": "app.joeytracker.mobile",
@@ -56,6 +59,29 @@
           "android": {
             "imageWidth": 150
           }
+        }
+      ],
+      [
+        "expo-widgets",
+        {
+          "groupIdentifier": "group.app.joeytracker.mobile",
+          "frequentUpdates": false,
+          "widgets": [
+            {
+              "name": "QuickLogWidget",
+              "displayName": "Joey quick log",
+              "description": "Time since the last feed, diaper and sleep, with one-tap logging.",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium",
+                  "accessoryRectangular"
+                ],
+                "initialLayout": "./src/native/QuickLogWidget.tsx"
+              },
+              "android": null
+            }
+          ]
         }
       ]
     ],

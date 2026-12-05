@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { SQLiteProvider } from 'expo-sqlite';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold, useFonts } from '@expo-google-fonts/nunito';
 import { AppStateProvider, useApp } from '@/data/AppState';
 import { AuthProvider, useAuth } from '@/data/auth/AuthProvider';
@@ -13,6 +14,7 @@ import { SyncProvider, useSync } from '@/data/sync/SyncProvider';
 import { canLog, canManage } from '@/lib/permissions';
 import { STAGE_START, stageFor } from '@/lib/stage';
 import { clearSchedule } from '@/data/notifications';
+import { ExtrasHost } from '@/components/ExtrasHost';
 import { NotificationsHost } from '@/components/NotificationsHost';
 import { ToastProvider } from '@/components/Toast';
 import { ThemeProvider, useTheme } from '@/theme/theme';
@@ -24,17 +26,19 @@ export default function RootLayout() {
   if (!fontsLoaded) return null;
 
   return (
-    <SafeAreaProvider>
-      <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrateDbIfNeeded}>
-        <AuthProvider>
-          <AppStateProvider>
-            <SyncProvider>
-              <Themed />
-            </SyncProvider>
-          </AppStateProvider>
-        </AuthProvider>
-      </SQLiteProvider>
-    </SafeAreaProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrateDbIfNeeded}>
+          <AuthProvider>
+            <AppStateProvider>
+              <SyncProvider>
+                <Themed />
+              </SyncProvider>
+            </AppStateProvider>
+          </AuthProvider>
+        </SQLiteProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
 
@@ -78,6 +82,7 @@ function AppStack() {
     <>
       <StatusBar style={dark ? 'light' : 'dark'} />
       {stage === 'home' ? <NotificationsHost /> : null}
+      {stage === 'home' ? <ExtrasHost /> : null}
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.ground } }}>
         <Stack.Protected guard={stage === 'home'} redirectTo={start}>
           <Stack.Screen name="(tabs)" />
@@ -87,6 +92,9 @@ function AppStack() {
           <Stack.Screen name="baby/switch" options={sheet} />
           <Stack.Screen name="reminders/index" />
           <Stack.Screen name="reminders/edit" options={sheet} />
+          <Stack.Screen name="quick" options={{ animation: 'none' }} />
+          <Stack.Screen name="shortcuts" />
+          <Stack.Screen name="voice" options={sheet} />
         </Stack.Protected>
         <Stack.Protected guard={stage === 'home' && !!me && canManage(me)} redirectTo={start}>
           <Stack.Screen name="baby/add" options={sheet} />

@@ -65,6 +65,8 @@ Entries are saved on the phone first and synced when there's a connection (`src/
 The server side is in `supabase/migrations/`.
 Food lookups (barcode scan and food search in Solids) use the Edge Function in `supabase/functions/food-lookup/`:
 `npx supabase functions deploy food-lookup` and `npx supabase secrets set FDC_API_KEY=…` (free key from USDA FoodData Central).
+Voice logging uses `supabase/functions/voice-log/`: `npx supabase functions deploy voice-log` and
+`npx supabase secrets set ANTHROPIC_API_KEY=…`. The Live Activity and widgets need a development build (`npx expo run:ios`).
 
 ## Scripts
 
@@ -84,7 +86,7 @@ npx expo start      # dev server
 - Per-baby caregiver access, every baby's name in the invite preview
 - Photos on entries, milk stash, growth percentiles and charts, milestone animation
 - Server push for reminders (today each phone schedules its own), insights and reports, paywall
-- Native extras: Live Activities / ongoing timer notification, widgets, Watch, Siri, Quick Settings tiles
+- Native extras still to come: Watch, Quick Settings tiles, native speech recognition (voice uses keyboard dictation for now)
 - Before store builds: register the app ID `app.joeytracker.mobile` with Apple and Google.
 
 General information only, not medical advice.

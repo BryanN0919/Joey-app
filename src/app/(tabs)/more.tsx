@@ -13,7 +13,7 @@ import { deleteAccount, deleteFamily } from '@/data/family';
 import { removeBaby, renameMe, saveBaby, setSetting, soleFullFamilies } from '@/data/repo';
 import { pendingCounts } from '@/data/sync/engine';
 import { familyErrorText } from '@/lib/invites';
-import { canManage } from '@/lib/permissions';
+import { canLog, canManage } from '@/lib/permissions';
 import { parseISODate, toISODate } from '@/lib/time';
 import { useTheme } from '@/theme/theme';
 import { fonts } from '@/theme/tokens';
@@ -148,6 +148,7 @@ export default function More() {
       <SectionLabel>Family</SectionLabel>
       <Button label="Caregivers and invites" variant="outline" onPress={() => router.push('/family')} />
       <Button label="Reminders and notifications" icon="clock" variant="outline" onPress={() => router.push('/reminders')} />
+      {canLog(person) ? <Button label="Siri and Shortcuts" icon="bars" variant="outline" onPress={() => router.push('/shortcuts')} /> : null}
 
       <SectionLabel>You</SectionLabel>
       <Card style={{ paddingVertical: 2 }}>

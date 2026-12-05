@@ -3,6 +3,7 @@ import { Alert, Pressable, ScrollView, View } from 'react-native';
 import { useSQLiteContext } from 'expo-sqlite';
 import { BabySwitcher } from '@/components/BabyPicker';
 import { Icon } from '@/components/Icon';
+import { SwipeToDelete } from '@/components/SwipeToDelete';
 import { useTabPad } from '@/components/TimerPill';
 import { useToast } from '@/components/Toast';
 import { Card, IconButton, Row, Screen, T } from '@/components/ui';
@@ -156,52 +157,53 @@ export default function Timeline() {
             const d = describeEntry(e, settings);
             const k = cat(e.type);
             return (
-              <Pressable
-                key={e.id}
-                accessibilityRole="button"
-                accessibilityLabel={`${formatClock(e.startTime, settings.use24h)}, ${d.title}. ${d.detail}. Logged by ${e.createdBy}.${canEdit(me, e.createdById) ? ' Tap to edit, long-press for more' : ' Tap for details'}`}
-                onPress={() => open(e)}
-                onLongPress={() => (canEdit(me, e.createdById) ? menu(e) : open(e))}
-                style={({ pressed }) => ({
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 12,
-                  minHeight: 64,
-                  padding: 10,
-                  paddingLeft: 12,
-                  backgroundColor: c.surface,
-                  borderWidth: 1,
-                  borderColor: c.line,
-                  borderRadius: 18,
-                  opacity: pressed ? 0.8 : 1,
-                })}
-              >
-                <T size={13} weight="800" muted style={{ width: 62, fontVariant: ['tabular-nums'] }}>
-                  {formatClock(e.startTime, settings.use24h)}
-                </T>
-                <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: k.tile, alignItems: 'center', justifyContent: 'center' }}>
-                  <Icon name={e.type} size={20} color={k.icon} strokeWidth={2.2} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <T size={15} weight="800" numberOfLines={1}>
-                    {d.title}
+              <SwipeToDelete key={e.id} onDelete={canEdit(me, e.createdById) ? () => remove(e) : undefined}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`${formatClock(e.startTime, settings.use24h)}, ${d.title}. ${d.detail}. Logged by ${e.createdBy}.${canEdit(me, e.createdById) ? ' Tap to edit, swipe left or long-press to delete' : ' Tap for details'}`}
+                  onPress={() => open(e)}
+                  onLongPress={() => (canEdit(me, e.createdById) ? menu(e) : open(e))}
+                  style={({ pressed }) => ({
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 12,
+                    minHeight: 64,
+                    padding: 10,
+                    paddingLeft: 12,
+                    backgroundColor: c.surface,
+                    borderWidth: 1,
+                    borderColor: c.line,
+                    borderRadius: 18,
+                    opacity: pressed ? 0.8 : 1,
+                  })}
+                >
+                  <T size={13} weight="800" muted style={{ width: 62, fontVariant: ['tabular-nums'] }}>
+                    {formatClock(e.startTime, settings.use24h)}
                   </T>
-                  {d.detail ? (
-                    <T size={13} weight="600" muted numberOfLines={1}>
-                      {d.detail}
+                  <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: k.tile, alignItems: 'center', justifyContent: 'center' }}>
+                    <Icon name={e.type} size={20} color={k.icon} strokeWidth={2.2} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <T size={15} weight="800" numberOfLines={1}>
+                      {d.title}
                     </T>
-                  ) : null}
-                </View>
-                <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: dark ? c.chipOff : '#FBE2CE', alignItems: 'center', justifyContent: 'center' }}>
-                  <T size={12} weight="800" color={dark ? c.ink : '#8A4210'}>
-                    {e.createdBy.slice(0, 1).toUpperCase()}
-                  </T>
-                </View>
-              </Pressable>
+                    {d.detail ? (
+                      <T size={13} weight="600" muted numberOfLines={1}>
+                        {d.detail}
+                      </T>
+                    ) : null}
+                  </View>
+                  <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: dark ? c.chipOff : '#FBE2CE', alignItems: 'center', justifyContent: 'center' }}>
+                    <T size={12} weight="800" color={dark ? c.ink : '#8A4210'}>
+                      {e.createdBy.slice(0, 1).toUpperCase()}
+                    </T>
+                  </View>
+                </Pressable>
+              </SwipeToDelete>
             );
           })}
           <T size={12} muted style={{ textAlign: 'center' }}>
-            {me.permission === 'view' ? 'Tap an entry for details' : 'Tap an entry to edit · long-press to delete'}
+            {me.permission === 'view' ? 'Tap an entry for details' : 'Tap an entry to edit · swipe left to delete'}
           </T>
         </View>
       ) : (
