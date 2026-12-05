@@ -61,9 +61,23 @@ export function newAllergens(food: Pick<SolidFood, 'name' | 'product'>, meals: E
 
 export type Portion = { label: string; grams: number };
 
-/** Quick amounts to tap: parts of the label's serving when known, then spoonfuls. Grams are approximate. */
+const plural = (label: string) => (/(s|ch|sh|x)$/.test(label) ? `${label}es` : /[^aeiou]y$/.test(label) ? `${label.slice(0, -1)}ies` : `${label}s`);
+
+/**
+ * Quick amounts to tap. Whole foods with a countable piece (an egg, a banana) go by count; packaged
+ * food by parts of its serving, then spoonfuls; anything else by spoonfuls. Grams are approximate.
+ */
 export function portions(product?: FoodProduct): Portion[] {
   const out: Portion[] = [];
+  const u = product?.unit;
+  if (u && u.grams > 0) {
+    return [
+      { label: `¼ ${u.label}`, grams: u.grams / 4 },
+      { label: `½ ${u.label}`, grams: u.grams / 2 },
+      { label: `1 ${u.label}`, grams: u.grams },
+      { label: `2 ${plural(u.label)}`, grams: u.grams * 2 },
+    ].map((p) => ({ ...p, grams: Math.round(p.grams * 10) / 10 }));
+  }
   const s = product?.serving;
   if (s && s.grams > 0) {
     out.push({ label: `¼ ${s.label}`, grams: s.grams / 4 }, { label: `½ ${s.label}`, grams: s.grams / 2 }, { label: `All of ${s.label}`, grams: s.grams });
@@ -113,6 +127,7 @@ export function cleanProduct(p: FoodProduct): FoodProduct {
     if (typeof v === 'number' && Number.isFinite(v) && v >= 0) per100g[n.key] = Math.round(v * 1000) / 1000;
   }
   const serving = p.serving && p.serving.grams > 0 && p.serving.grams < 2000 ? { grams: p.serving.grams, label: p.serving.label.slice(0, 40) } : undefined;
+  const unit = p.unit && p.unit.grams > 0 && p.unit.grams < 2000 ? { grams: p.unit.grams, label: p.unit.label.slice(0, 40) } : undefined;
   const allergens = (p.allergens ?? []).filter((a) => a in ALLERGEN_LABELS);
   return {
     source: p.source,
@@ -121,6 +136,7 @@ export function cleanProduct(p: FoodProduct): FoodProduct {
     ...(p.brand ? { brand: p.brand.slice(0, 60) } : {}),
     per100g,
     ...(serving ? { serving } : {}),
+    ...(unit ? { unit } : {}),
     ...(allergens.length ? { allergens } : {}),
   };
 }

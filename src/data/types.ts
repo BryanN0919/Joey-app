@@ -81,6 +81,8 @@ export type FoodProduct = {
   per100g: Nutrients;
   /** The label's serving, e.g. { grams: 113, label: '1 pouch' }. */
   serving?: { grams: number; label: string };
+  /** One countable piece for whole foods, e.g. { grams: 50, label: 'large egg' }, so amounts are "½ egg", not spoonfuls. */
+  unit?: { grams: number; label: string };
   allergens?: Allergen[];
 };
 export type SolidsData = { meal?: 'breakfast' | 'lunch' | 'dinner' | 'snack'; foods: SolidFood[] };

@@ -16,6 +16,7 @@ export type Product = {
   brand?: string;
   per100g: Partial<Record<NutrientKey, number>>;
   serving?: { grams: number; label: string };
+  unit?: { grams: number; label: string };
   allergens?: Allergen[];
 };
 type Fetch = (url: string, init?: { headers?: Record<string, string> }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
@@ -162,6 +163,43 @@ export function fromUsda(f: UsdaFood, code: string): Product {
   };
 }
 
+/** A food's portions, from USDA's food details (the search answer has none). */
+type UsdaPortion = { amount?: number; modifier?: string | null; portionDescription?: string | null; gramWeight?: number; measureUnit?: { name?: string } };
+
+/** "Bananas, raw" → "banana"; "Egg, whole, raw, fresh" → "egg". */
+function noun(description: string): string {
+  const w = description.split(',')[0].trim().toLowerCase();
+  if (w.endsWith('ies')) return `${w.slice(0, -3)}y`;
+  if (/(oes|ches|shes)$/.test(w)) return w.slice(0, -2);
+  return w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w;
+}
+
+const MEASURES = /\b(cup|cups|tbsp|tablespoons?|tsp|teaspoons?|oz|fl oz|ounces?|nlea|serving|racc|lb|pounds?|pieces? \(|grams?|ml|quart|pint)\b/i;
+const SIZES = ['medium', 'large', 'small', 'extra large', 'whole'];
+
+/** One countable piece, preferring a medium one: { grams: 118, label: 'medium banana' }. Null for foods eaten by the spoonful. */
+export function countUnit(description: string, portions: UsdaPortion[]): { grams: number; label: string } | null {
+  const thing = noun(description);
+  const options: { grams: number; label: string; rank: number }[] = [];
+  for (const p of portions) {
+    const amount = p.amount && p.amount > 0 ? p.amount : 1;
+    const grams = (p.gramWeight ?? 0) / amount;
+    const unitName = (p.measureUnit?.name ?? '').toLowerCase();
+    const text = (p.portionDescription || p.modifier || '').toLowerCase().replace(/\s*\(.*\)\s*/g, ' ').trim();
+    if (!(grams > 0) || MEASURES.test(text) || MEASURES.test(unitName)) continue;
+    if (unitName && unitName !== 'undetermined') {
+      // Foundation foods name the piece: measureUnit "egg".
+      options.push({ grams, label: unitName, rank: 0 });
+      continue;
+    }
+    const size = SIZES.find((s) => text === s || text.startsWith(`${s} `) || text.startsWith(`${s},`));
+    if (size) options.push({ grams, label: size === 'whole' ? thing : `${size} ${thing}`, rank: SIZES.indexOf(size) + 1 });
+    else if (/^[a-z]+$/.test(text) && text.length <= 12) options.push({ grams, label: text, rank: 9 }); // "leaf", "slice", "strip"
+  }
+  options.sort((a, b) => a.rank - b.rank);
+  return options[0] ? { grams: Math.round(options[0].grams * 10) / 10, label: options[0].label } : null;
+}
+
 // ---------- the request ----------
 
 const digits = (s: string) => s.replace(/^0+/, '');
@@ -194,8 +232,20 @@ export async function lookUp(body: unknown, deps: { fetch: Fetch; fdcKey?: strin
     const q = query.trim();
     if (q.length < 2 || q.length > 60) return { status: 400, body: { error: 'bad_query' } };
     if (!deps.fdcKey) return { status: 200, body: { products: [] } };
-    const found = (await usda({ query: q, dataType: 'Foundation,SR Legacy', pageSize: '15' }))?.foods ?? [];
-    return { status: 200, body: { products: found.map((f) => fromUsda(f, `fdc:${f.fdcId}`)).filter((p) => Object.keys(p.per100g).length) } };
+    const found = ((await usda({ query: q, dataType: 'Foundation,SR Legacy', pageSize: '15' }))?.foods ?? []).filter((f) => f.fdcId);
+    // Search answers have no portions; one more call fetches them for all results, for "1 egg" instead of grams.
+    const details = found.length
+      ? ((await get(`https://api.nal.usda.gov/fdc/v1/foods?${new URLSearchParams({ fdcIds: found.map((f) => f.fdcId).join(','), api_key: deps.fdcKey })}`).catch(() => null)) as
+          | { fdcId: number; foodPortions?: UsdaPortion[] }[]
+          | null)
+      : null;
+    const portionsOf = new Map((Array.isArray(details) ? details : []).map((d) => [d.fdcId, d.foodPortions ?? []]));
+    const products = found.map((f) => {
+      const p = fromUsda(f, `fdc:${f.fdcId}`);
+      const unit = countUnit(f.description ?? '', portionsOf.get(f.fdcId) ?? []);
+      return unit ? { ...p, unit } : p;
+    });
+    return { status: 200, body: { products: products.filter((p) => Object.keys(p.per100g).length) } };
   }
 
   return { status: 400, body: { error: 'barcode_or_query' } };

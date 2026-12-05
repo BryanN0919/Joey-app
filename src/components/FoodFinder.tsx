@@ -16,9 +16,10 @@ export type FinderMode = 'scan' | 'search';
 
 /** One line of the nutrients that matter most, per serving when the label gives one. */
 export function productSummary(p: FoodProduct): string {
-  const per = p.serving ? p.serving.grams / 100 : 1;
+  const piece = p.unit ?? p.serving;
+  const per = piece ? piece.grams / 100 : 1;
   const parts = KEY_NUTRIENTS.filter((k) => p.per100g[k] !== undefined).map((k) => `${NUTRIENTS.find((n) => n.key === k)!.label.toLowerCase()} ${formatNutrient(k, p.per100g[k]! * per)}`);
-  const basis = p.serving ? `per ${p.serving.label} (${Math.round(p.serving.grams)} g)` : 'per 100 g';
+  const basis = piece ? `per ${piece.label} (${Math.round(piece.grams)} g)` : 'per 100 g';
   return parts.length ? `${parts.join(' · ')} ${basis}` : 'No nutrition listed';
 }
 

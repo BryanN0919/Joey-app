@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import type { Entry, FoodProduct } from '../src/data/types';
 import { cleanSolids } from '../src/lib/health';
 import { allergensOf, cleanProduct, eaten, formatNutrient, mealTotals, newAllergens, portions, productTitle } from '../src/lib/nutrition';
-import { fromOff, fromUsda, lookUp } from '../supabase/functions/food-lookup/index';
+import { countUnit, fromOff, fromUsda, lookUp } from '../supabase/functions/food-lookup/index';
 
 const pouch: FoodProduct = {
   source: 'off',
@@ -163,4 +163,26 @@ test('food-lookup: barcode goes to Open Food Facts, then USDA when OFF is thin; 
 
   for (const bad of [{ barcode: 'abc' }, { barcode: '123' }, { query: 'x' }, {}, null]) assert.equal((await lookUp(bad, { fetch: fakeFetch({}).fetch })).status, 400);
   await assert.rejects(lookUp({ barcode: '12345678' }, { fetch: async () => ({ ok: false, status: 500, json: async () => ({}) }) }), /lookup 500/);
+});
+
+test('food-lookup: whole foods get a countable piece, so amounts read "1 egg" instead of spoonfuls', () => {
+  const sr = [
+    { amount: 1, modifier: 'cup (4.86 large eggs)', gramWeight: 243 },
+    { amount: 1, modifier: 'large', gramWeight: 50 },
+    { amount: 1, modifier: 'medium', gramWeight: 44 },
+    { amount: 1, modifier: 'NLEA serving', gramWeight: 50 },
+  ];
+  assert.deepEqual(countUnit('Egg, whole, raw, fresh', sr), { grams: 44, label: 'medium egg' });
+  assert.deepEqual(countUnit('Eggs, Grade A, Large, egg whole', [{ amount: 1, modifier: 'whole without shell', gramWeight: 50.3, measureUnit: { name: 'egg' } }, { amount: 1, gramWeight: 50, measureUnit: { name: 'RACC' } }]), { grams: 50.3, label: 'egg' });
+  assert.deepEqual(countUnit('Bananas, raw', [{ amount: 1, modifier: 'cup, sliced', gramWeight: 150 }, { amount: 1, modifier: 'medium (7" to 7-7/8" long)', gramWeight: 118 }]), { grams: 118, label: 'medium banana' });
+  assert.equal(countUnit('Cereals, oats, cooked', [{ amount: 1, modifier: 'cup', gramWeight: 234 }, { amount: 1, modifier: 'tbsp', gramWeight: 15 }]), null);
+
+  const egg = { ...pouch, serving: undefined, unit: { grams: 50, label: 'large egg' } };
+  assert.deepEqual(portions(egg).map((p) => [p.label, p.grams]), [
+    ['¼ large egg', 12.5],
+    ['½ large egg', 25],
+    ['1 large egg', 50],
+    ['2 large eggs', 100],
+  ]);
+  assert.deepEqual(cleanProduct(egg).unit, { grams: 50, label: 'large egg' });
 });
