@@ -138,6 +138,9 @@ test('glance: lock-screen timers and the widget show the right thing', () => {
   assert.deepEqual([feed.title, feed.pausedMs, feed.side, feed.babyName], ['Feeding paused', 10 * MIN, null, 'Leo']);
 
   const g = widgetGlance(babies[0], { lastFeed: bottle, lastDiaper: null, timers, repeatLabel: '4 oz again', units: S });
-  assert.deepEqual([g.babyName, g.lastFeedAt, g.lastDiaperAt, g.asleepSince, g.repeatLabel], ['Mia', at(3), null, at(3, 20), '4 oz again']);
+  assert.deepEqual([g.babyName, g.lastFeedAt, g.lastDiaperAt, g.asleepSince, g.repeatLabel], ['Mia', at(3), undefined, at(3, 20), '4 oz again']);
+  // No nulls anywhere: iOS can't store them in widget data.
+  assert.ok(!Object.values(g).includes(null));
+  assert.ok(!('lastDiaperAt' in g));
   assert.match(g.lastFeed, /Bottle/);
 });

@@ -5,11 +5,13 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { TextField } from '@/components/TextField';
 import { TimeField } from '@/components/TimeField';
 import { useToast } from '@/components/Toast';
-import { Button, Card, Screen, T } from '@/components/ui';
+import { Button, Card, ChipGroup, Screen, SectionLabel, T } from '@/components/ui';
 import { addBaby } from '@/data/actions';
 import { useBaby } from '@/data/AppState';
 import { useNow } from '@/data/hooks';
+import { GENDERS, sexFromGender } from '@/lib/options';
 import { parseISODate, toISODate } from '@/lib/time';
+import { useTheme } from '@/theme/theme';
 
 /** "Add another baby" (spec S-ONB-04, S-FAM-01). Starts from the current baby's birth date, for twins. */
 export default function AddBaby() {
@@ -20,13 +22,15 @@ export default function AddBaby() {
   const now = useNow(60_000);
   const [name, setName] = useState('');
   const [birth, setBirth] = useState(() => parseISODate(sibling.birthDate)?.getTime() ?? Date.now());
+  const [gender, setGender] = useState<(typeof GENDERS)[number]['value']>();
+  const { c } = useTheme();
   const busy = useRef(false);
 
   const save = async () => {
     if (busy.current) return;
     busy.current = true;
     try {
-      await addBaby(db, { name: name.trim(), birthDate: toISODate(new Date(birth)) });
+      await addBaby(db, { name: name.trim(), birthDate: toISODate(new Date(birth)), sex: sexFromGender(gender) });
       toast({ text: `Now showing ${name.trim()}` });
       router.back();
     } catch (err) {
@@ -48,6 +52,8 @@ export default function AddBaby() {
       <Card style={{ paddingVertical: 2 }}>
         <TimeField label="Birth date" mode="date" value={birth} onChange={setBirth} maximum={now} last />
       </Card>
+      <SectionLabel>Gender</SectionLabel>
+      <ChipGroup options={GENDERS} value={gender} onChange={setGender} color={c.primary} />
       <Button label="Add baby" big disabled={!name.trim()} onPress={save} />
       <Button label="Cancel" variant="ghost" onPress={() => router.back()} />
     </Screen>

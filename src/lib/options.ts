@@ -1,8 +1,16 @@
 // Choices offered on the log sheets. Labels here are also used in the Timeline.
-import type { ActivityData, ActivityKind, AllergySymptom, DoctorData, MilestoneCategory, PumpData, Severity, SolidFood, SolidsData, TemperatureData } from '../data/types';
+import type { ActivityData, ActivityKind, AllergySymptom, BabySex, DoctorData, MilestoneCategory, PumpData, Severity, SolidFood, SolidsData, TemperatureData } from '../data/types';
 
 type Opt<V extends string> = { value: V; label: string };
 export const labelOf = <V extends string>(opts: Opt<V>[], v: V | undefined) => opts.find((o) => o.value === v)?.label;
+
+/** Asked when a baby is added (spec S-ONB-04). "Prefer not to say" is saved as empty. */
+export const GENDERS: Opt<BabySex | 'unsaid'>[] = [
+  { value: 'girl', label: 'Girl' },
+  { value: 'boy', label: 'Boy' },
+  { value: 'unsaid', label: 'Prefer not to say' },
+];
+export const sexFromGender = (g: BabySex | 'unsaid' | undefined): BabySex | null => (g === 'girl' || g === 'boy' ? g : null);
 
 export const SEVERITY: Opt<Severity>[] = [
   { value: '1', label: 'Mild' },

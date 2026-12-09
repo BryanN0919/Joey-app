@@ -176,11 +176,15 @@ export type ActiveTimer = {
   updatedAt: number;
 };
 
+/** Asked as "Gender" on setup; growth charts will need it. Empty when the family prefers not to say. */
+export type BabySex = 'girl' | 'boy';
+
 export type Baby = {
   id: string;
   familyId: string;
   name: string;
   birthDate: string; // YYYY-MM-DD
+  sex: BabySex | null;
 };
 
 export type Permission = 'full' | 'log' | 'view';

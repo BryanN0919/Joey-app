@@ -1,7 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 export const DATABASE_NAME = 'joey.db';
-const DATABASE_VERSION = 3;
+const DATABASE_VERSION = 4;
 
 /**
  * Local-first schema. Every synced table carries created/updated/deleted timestamps and a
@@ -78,6 +78,13 @@ export async function migrateDbIfNeeded(db: SQLiteDatabase) {
 
   if (current < 3) {
     await db.execAsync(`BEGIN IMMEDIATE; ${V3} PRAGMA user_version = 3; COMMIT;`).catch(async (err) => {
+      await db.execAsync('ROLLBACK').catch(() => {});
+      throw err;
+    });
+  }
+
+  if (current < 4) {
+    await db.execAsync(`BEGIN IMMEDIATE; ${V4} PRAGMA user_version = 4; COMMIT;`).catch(async (err) => {
       await db.execAsync('ROLLBACK').catch(() => {});
       throw err;
     });
@@ -181,4 +188,9 @@ const V3 = `
     synced INTEGER NOT NULL DEFAULT 0
   );
   CREATE INDEX idx_reminders_family ON reminders (family_id);
+`;
+
+/** Version 4: the baby's sex (spec S-ONB-04), 'girl' or 'boy'; empty when not given. */
+const V4 = `
+  ALTER TABLE babies ADD COLUMN sex TEXT;
 `;

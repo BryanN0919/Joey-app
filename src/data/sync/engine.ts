@@ -16,7 +16,7 @@ const BATCH = 200;
 const COLUMNS: Record<Table, string[]> = {
   families: ['id', 'name', 'created_at', 'updated_at', 'deleted_at', 'version'],
   caregivers: ['id', 'family_id', 'account_id', 'display_name', 'role', 'avatar_color', 'permission', 'created_at', 'updated_at', 'deleted_at', 'version'],
-  babies: ['id', 'family_id', 'name', 'birth_date', 'created_at', 'updated_at', 'deleted_at', 'version'],
+  babies: ['id', 'family_id', 'name', 'birth_date', 'sex', 'created_at', 'updated_at', 'deleted_at', 'version'],
   entries: ['id', 'family_id', 'baby_id', 'type', 'start_time', 'end_time', 'notes', 'data', 'created_by', 'updated_by', 'created_at', 'updated_at', 'deleted_at', 'version'],
   active_timers: ['id', 'family_id', 'baby_id', 'type', 'segments', 'started_by', 'created_at', 'updated_at', 'deleted_at', 'version'],
   reminders: ['id', 'family_id', 'baby_id', 'type', 'data', 'recipients', 'enabled', 'created_by', 'created_at', 'updated_at', 'deleted_at', 'version'],

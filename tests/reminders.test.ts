@@ -6,8 +6,8 @@ import { DEFAULT_SETTINGS } from '../src/data/repo';
 import { afterQuiet, describeReminder, isForMe, MAX_PENDING, nextTimes, parseTime, planNotifications } from '../src/lib/reminders';
 
 const at = (d: number, h: number, m = 0) => new Date(2026, 11, d, h, m).getTime();
-const mia: Baby = { id: 'mia', familyId: 'f', name: 'Mia', birthDate: '2026-08-01' };
-const leo: Baby = { id: 'leo', familyId: 'f', name: 'Leo', birthDate: '2026-08-01' };
+const mia: Baby = { id: 'mia', familyId: 'f', name: 'Mia', birthDate: '2026-08-01', sex: null };
+const leo: Baby = { id: 'leo', familyId: 'f', name: 'Leo', birthDate: '2026-08-01', sex: null };
 const S: Settings = { ...DEFAULT_SETTINGS };
 let n = 0;
 const rem = (p: Partial<Reminder>): Reminder => ({ id: `r${n++}`, babyId: 'mia', type: 'feed', data: {}, recipients: [], enabled: true, createdById: 'me', updatedAt: 0, ...p });

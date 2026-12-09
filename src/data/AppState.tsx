@@ -47,7 +47,7 @@ export function useApp(): AppState {
   return v;
 }
 
-const NO_BABY: Baby = { id: '', familyId: '', name: '', birthDate: '' };
+const NO_BABY: Baby = { id: '', familyId: '', name: '', birthDate: '', sex: null };
 const NO_ME: Me = { id: '', familyId: '', accountId: null, name: '', permission: 'view' };
 
 /**

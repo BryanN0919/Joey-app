@@ -46,7 +46,7 @@ test('local db: upgrading step 1 data keeps every entry, setting and running tim
   assert.equal(me.name, 'Sam');
   assert.match(me.id, UUID);
   assert.match(me.familyId, UUID);
-  assert.deepEqual(await repo.getBaby(db), { id: 'b1', familyId: me.familyId, name: 'Mia', birthDate: '2026-08-01' });
+  assert.deepEqual(await repo.getBaby(db), { id: 'b1', familyId: me.familyId, name: 'Mia', birthDate: '2026-08-01', sex: null });
   assert.equal((await repo.getSettings(db)).units, 'ml');
   const e1 = (await repo.getEntry(db, 'e1'))!;
   assert.deepEqual([e1.createdBy, e1.updatedBy, e1.createdById, e1.version, e1.updatedAt], ['Sam', 'Sam', me.id, 3, 5]);
@@ -162,4 +162,16 @@ test('local db: clearing the phone also forgets which baby was picked', async ()
   assert.ok(babyId);
   await repo.deleteAllData(db);
   assert.deepEqual(all(db, 'SELECT key FROM settings'), [{ key: 'units' }]);
+});
+
+test('local db: a baby keeps their sex unless it is changed or cleared', async () => {
+  const { db, babyId } = await fresh();
+  assert.equal((await repo.getBaby(db))!.sex, null);
+  await repo.saveBaby(db, { id: babyId, name: 'Mia', birthDate: '2026-08-01', sex: 'girl' });
+  await repo.saveBaby(db, { id: babyId, name: 'Mia R', birthDate: '2026-08-01' }); // a rename leaves it alone
+  assert.equal((await repo.getBaby(db))!.sex, 'girl');
+  await repo.saveBaby(db, { id: babyId, name: 'Mia R', birthDate: '2026-08-01', sex: null });
+  assert.equal((await repo.getBaby(db))!.sex, null);
+  const leo = await repo.saveBaby(db, { name: 'Leo', birthDate: '2026-08-01', sex: 'boy' });
+  assert.equal((await repo.getBabies(db)).find((b) => b.id === leo)!.sex, 'boy');
 });

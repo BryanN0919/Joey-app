@@ -14,7 +14,7 @@ const QuickLogWidget = (props: WidgetGlance, env: WidgetEnvironment) => {
   const ground = dark ? '#0E1A33' : '#F5F2EC';
   const q = `baby=${encodeURIComponent(props.babyName)}`;
   const url = (action: string) => `${props.scheme}://quick?action=${action}&${q}`;
-  const ago = (label: string, at: number | null, color: string) => (
+  const ago = (label: string, at: number | undefined, color: string) => (
     <HStack spacing={6}>
       <Text modifiers={[font({ size: 13, weight: 'semibold' }), foregroundStyle(color)]}>{label}</Text>
       {at ? <Text date={new Date(at)} dateStyle="relative" modifiers={[font({ size: 13 }), foregroundStyle(muted)]} /> : <Text modifiers={[font({ size: 13 }), foregroundStyle(muted)]}>—</Text>}
@@ -63,12 +63,5 @@ const QuickLogWidget = (props: WidgetGlance, env: WidgetEnvironment) => {
   );
 };
 
-export default createWidget<WidgetGlance>('QuickLogWidget', QuickLogWidget, {
-  babyName: 'Joey',
-  lastFeed: '',
-  lastFeedAt: null,
-  lastDiaperAt: null,
-  asleepSince: null,
-  repeatLabel: null,
-  scheme: 'joey',
-});
+// No nulls in widget props: iOS can't store them (see WidgetGlance).
+export default createWidget<WidgetGlance>('QuickLogWidget', QuickLogWidget, { babyName: 'Joey', lastFeed: '', scheme: 'joey' });

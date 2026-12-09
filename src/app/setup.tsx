@@ -2,17 +2,18 @@ import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { Button, Card, Screen, SectionLabel, T } from '@/components/ui';
+import { Button, Card, ChipGroup, Screen, SectionLabel, T } from '@/components/ui';
 import { TimeField } from '@/components/TimeField';
 import { useAuth } from '@/data/auth/AuthProvider';
 import { setUpBaby } from '@/data/actions';
 import { usePendingInvite } from '@/data/pendingInvite';
+import { GENDERS, sexFromGender } from '@/lib/options';
 import { toISODate } from '@/lib/time';
 import { useTheme } from '@/theme/theme';
 import { fonts, radius } from '@/theme/tokens';
 
 /**
- * S-ONB-04 (short version for step 1): baby's name and birth date, plus your name.
+ * S-ONB-04 (short version for step 1): baby's name, birth date and gender, plus your name.
  * Comes after sign-in. Notifications join the flow later.
  */
 export default function Setup() {
@@ -24,6 +25,7 @@ export default function Setup() {
   const [name, setName] = useState('');
   const [me, setMe] = useState('');
   const [birth, setBirth] = useState(() => Date.now());
+  const [gender, setGender] = useState<(typeof GENDERS)[number]['value']>();
   const [saving, setSaving] = useState(false);
 
   const input = {
@@ -41,7 +43,7 @@ export default function Setup() {
   const save = async () => {
     setSaving(true);
     try {
-      await setUpBaby(db, me.trim() || 'You', account?.id ?? null, { name: name.trim(), birthDate: toISODate(new Date(birth)) });
+      await setUpBaby(db, me.trim() || 'You', account?.id ?? null, { name: name.trim(), birthDate: toISODate(new Date(birth)), sex: sexFromGender(gender) });
     } catch (err) {
       console.warn('[joey] setup failed', err);
       setSaving(false);
@@ -71,6 +73,11 @@ export default function Setup() {
         <Card style={{ paddingVertical: 2 }}>
           <TimeField label="Birth date" mode="date" value={birth} onChange={setBirth} maximum={Date.now()} last />
         </Card>
+
+        <View style={{ gap: 8 }}>
+          <SectionLabel>Gender</SectionLabel>
+          <ChipGroup options={GENDERS} value={gender} onChange={setGender} color={c.primary} />
+        </View>
 
         <View style={{ gap: 8 }}>
           <SectionLabel>Your name</SectionLabel>

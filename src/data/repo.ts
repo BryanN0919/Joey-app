@@ -1,7 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { randomUUID } from 'expo-crypto';
 import { notifyChange } from './events';
-import type { ActiveTimer, AnyEntry, Reminder, ReminderData, ReminderType, Baby, Caregiver, Entry, EntryDataMap, EntryType, FamilyLink, Me, Segment, Settings, TimerType } from './types';
+import type { ActiveTimer, AnyEntry, Reminder, ReminderData, ReminderType, Baby, BabySex, Caregiver, Entry, EntryDataMap, EntryType, FamilyLink, Me, Segment, Settings, TimerType } from './types';
 
 // ---------- rows ----------
 
@@ -168,7 +168,7 @@ export async function switchFamily(db: SQLiteDatabase, familyId: string): Promis
 /** Every baby in the family being shown, oldest record first. */
 export async function getBabies(db: SQLiteDatabase): Promise<Baby[]> {
   return db.getAllAsync<Baby>(
-    `SELECT b.id, b.family_id AS familyId, b.name, b.birth_date AS birthDate FROM babies b
+    `SELECT b.id, b.family_id AS familyId, b.name, b.birth_date AS birthDate, b.sex FROM babies b
      JOIN sync_state s ON s.family_id = b.family_id AND s.active = 1
      WHERE b.deleted_at IS NULL ORDER BY b.created_at, b.id`,
   );
@@ -205,15 +205,14 @@ export async function removeBaby(db: SQLiteDatabase, id: string): Promise<boolea
   return true;
 }
 
-export async function saveBaby(db: SQLiteDatabase, baby: { id?: string; name: string; birthDate: string }): Promise<string> {
+/** Leaving out `sex` keeps the saved one; null clears it. */
+export async function saveBaby(db: SQLiteDatabase, baby: { id?: string; name: string; birthDate: string; sex?: BabySex | null }): Promise<string> {
   const now = Date.now();
   if (baby.id) {
+    const sex = baby.sex === undefined ? 'sex' : '?';
     await db.runAsync(
-      `UPDATE babies SET name = ?, birth_date = ?, ${BUMP} WHERE id = ? AND deleted_at IS NULL`,
-      baby.name,
-      baby.birthDate,
-      now,
-      baby.id,
+      `UPDATE babies SET name = ?, birth_date = ?, sex = ${sex}, ${BUMP} WHERE id = ? AND deleted_at IS NULL`,
+      ...[baby.name, baby.birthDate, ...(baby.sex === undefined ? [] : [baby.sex]), now, baby.id],
     );
     notifyChange('babies');
     return baby.id;
@@ -222,11 +221,12 @@ export async function saveBaby(db: SQLiteDatabase, baby: { id?: string; name: st
   if (!me) throw new Error('saveBaby needs a family; call ensureFamily first');
   const id = randomUUID();
   await db.runAsync(
-    'INSERT INTO babies (id, family_id, name, birth_date, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+    'INSERT INTO babies (id, family_id, name, birth_date, sex, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
     id,
     me.familyId,
     baby.name,
     baby.birthDate,
+    baby.sex ?? null,
     now,
     now,
   );

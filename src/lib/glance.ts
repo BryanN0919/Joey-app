@@ -47,16 +47,19 @@ export function timerGlances(timers: ActiveTimer[], babies: Pick<Baby, 'id' | 'n
   return out;
 }
 
-/** Props of the home-screen widget for the baby being shown. */
+/**
+ * Props of the home-screen widget for the baby being shown. iOS stores them as a property list,
+ * which has no null (a null makes the widget fail to load), so empty fields are left out.
+ */
 export type WidgetGlance = {
   babyName: string;
   /** "Bottle · 4 oz" or "" before the first feed. */
   lastFeed: string;
-  lastFeedAt: number | null;
-  lastDiaperAt: number | null;
-  asleepSince: number | null;
-  /** "4 oz again" / "Right side": what the Feed button repeats, or null. */
-  repeatLabel: string | null;
+  lastFeedAt?: number;
+  lastDiaperAt?: number;
+  asleepSince?: number;
+  /** "4 oz again" / "Right side": what the Feed button repeats, if anything. */
+  repeatLabel?: string;
   scheme: string;
 };
 
@@ -65,13 +68,15 @@ export function widgetGlance(
   ctx: { lastFeed: AnyEntry | null; lastDiaper: AnyEntry | null; timers: ActiveTimer[]; repeatLabel: string | null; units: Units; scheme?: string },
 ): WidgetGlance {
   const sleep = ctx.timers.find((t) => t.babyId === baby.id && t.type === 'sleep' && isRunning(t.segments));
-  return {
+  const g: WidgetGlance = {
     babyName: baby.name,
     lastFeed: ctx.lastFeed ? describeEntry(ctx.lastFeed, ctx.units).title : '',
-    lastFeedAt: ctx.lastFeed ? (ctx.lastFeed.endTime ?? ctx.lastFeed.startTime) : null,
-    lastDiaperAt: ctx.lastDiaper ? ctx.lastDiaper.startTime : null,
-    asleepSince: sleep ? (sleep.segments[0]?.start ?? null) : null,
-    repeatLabel: ctx.repeatLabel,
     scheme: ctx.scheme ?? 'joey',
   };
+  if (ctx.lastFeed) g.lastFeedAt = ctx.lastFeed.endTime ?? ctx.lastFeed.startTime;
+  if (ctx.lastDiaper) g.lastDiaperAt = ctx.lastDiaper.startTime;
+  const asleepSince = sleep?.segments[0]?.start;
+  if (asleepSince !== undefined) g.asleepSince = asleepSince;
+  if (ctx.repeatLabel) g.repeatLabel = ctx.repeatLabel;
+  return g;
 }
