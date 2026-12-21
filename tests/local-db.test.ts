@@ -34,7 +34,7 @@ async function fresh() {
   const db = open();
   await migrateDbIfNeeded(db);
   const me = await repo.ensureFamily(db, 'Sam', null);
-  const babyId = await repo.saveBaby(db, { name: 'Mia', birthDate: '2026-08-01' });
+  const babyId = await repo.saveBaby(db, { name: 'Mia', birthDate: '2026-08-01', sex: null });
   return { db, me, babyId };
 }
 
@@ -46,7 +46,7 @@ test('local db: upgrading step 1 data keeps every entry, setting and running tim
   assert.equal(me.name, 'Sam');
   assert.match(me.id, UUID);
   assert.match(me.familyId, UUID);
-  assert.deepEqual(await repo.getBaby(db), { id: 'b1', familyId: me.familyId, name: 'Mia', birthDate: '2026-08-01' });
+  assert.deepEqual(await repo.getBaby(db), { id: 'b1', familyId: me.familyId, name: 'Mia', birthDate: '2026-08-01', sex: null });
   assert.equal((await repo.getSettings(db)).units, 'ml');
   const e1 = (await repo.getEntry(db, 'e1'))!;
   assert.deepEqual([e1.createdBy, e1.updatedBy, e1.createdById, e1.version, e1.updatedAt], ['Sam', 'Sam', me.id, 3, 5]);
@@ -78,7 +78,7 @@ test('local db: upgrading before setup was finished, then setting up', async () 
   assert.equal(await repo.getBaby(db), null);
   await repo.ensureFamily(db, 'Sam', null);
   await repo.ensureFamily(db, 'Alex', null); // a retry reuses the family
-  await repo.saveBaby(db, { name: 'Mia', birthDate: '2026-08-01' });
+  await repo.saveBaby(db, { name: 'Mia', birthDate: '2026-08-01', sex: null });
   assert.equal((await repo.getMe(db))!.name, 'Alex');
   assert.equal(all(db, 'SELECT * FROM families').length, 1);
   assert.equal((await repo.getBaby(db))!.name, 'Mia');
@@ -87,7 +87,7 @@ test('local db: upgrading before setup was finished, then setting up', async () 
 test('local db: saving setup twice keeps one baby with the latest details', async () => {
   const db = open();
   await migrateDbIfNeeded(db);
-  await setUpBaby(db, 'Sam', null, { name: 'Mia', birthDate: '2026-08-01' });
+  await setUpBaby(db, 'Sam', null, { name: 'Mia', birthDate: '2026-08-01', sex: null });
   await setUpBaby(db, 'Alex', null, { name: 'Maya', birthDate: '2026-08-02' });
   assert.deepEqual(all(db, 'SELECT name, birth_date FROM babies'), [{ name: 'Maya', birth_date: '2026-08-02' }]);
   assert.equal((await repo.getMe(db))!.name, 'Alex');
@@ -151,7 +151,7 @@ test('local db: claiming old data sets the owner once and never replaces it', as
 test('local db: setting up while signed in belongs to that account', async () => {
   const db = open();
   await migrateDbIfNeeded(db);
-  await setUpBaby(db, 'Sam', 'account-1', { name: 'Mia', birthDate: '2026-08-01' });
+  await setUpBaby(db, 'Sam', 'account-1', { name: 'Mia', birthDate: '2026-08-01', sex: null });
   assert.equal((await repo.getMe(db))!.accountId, 'account-1');
 });
 
@@ -162,4 +162,14 @@ test('local db: clearing the phone also forgets which baby was picked', async ()
   assert.ok(babyId);
   await repo.deleteAllData(db);
   assert.deepEqual(all(db, 'SELECT key FROM settings'), [{ key: 'units' }]);
+});
+
+test('local db: baby sex is saved, kept when left out, and cleared with null', async () => {
+  const { db, babyId } = await fresh();
+  await repo.saveBaby(db, { id: babyId, name: 'Mia', birthDate: '2026-08-01', sex: 'girl' });
+  assert.equal((await repo.getBaby(db))!.sex, 'girl');
+  await repo.saveBaby(db, { id: babyId, name: 'Mia B', birthDate: '2026-08-01' }); // a rename doesn't touch it
+  assert.equal((await repo.getBaby(db))!.sex, 'girl');
+  await repo.saveBaby(db, { id: babyId, name: 'Mia B', birthDate: '2026-08-01', sex: null });
+  assert.equal((await repo.getBaby(db))!.sex, null);
 });

@@ -39,7 +39,7 @@ export default function SwitchBaby() {
             }}
             style={{ minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: i ? 1 : 0, borderTopColor: c.line }}
           >
-            <BabyAvatar name={b.name} />
+            <BabyAvatar name={b.name} sex={b.sex} />
             <View style={{ flex: 1 }}>
               <T size={17} weight="800">
                 {b.name}

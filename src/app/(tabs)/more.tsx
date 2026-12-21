@@ -1,3 +1,4 @@
+import { SexPicker } from '@/components/SexPicker';
 import { useEffect, useState } from 'react';
 import { Alert, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -142,6 +143,7 @@ export default function More() {
           </Row>
         )}
       </Card>
+      <SexPicker value={baby.sex} disabled={!manage} onChange={(sex) => saveBaby(db, { id: baby.id, name: baby.name, birthDate: baby.birthDate, sex })} />
 
       {manage || babies.length > 1 ? <Button label={babies.length < 2 ? 'Add another baby' : manage ? 'Switch or add a baby' : 'Switch baby'} variant="outline" onPress={() => router.push(babies.length > 1 ? '/baby/switch' : '/baby/add')} /> : null}
 

@@ -1,7 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 export const DATABASE_NAME = 'joey.db';
-const DATABASE_VERSION = 2;
+const DATABASE_VERSION = 3;
 
 /**
  * Local-first schema. Every synced table carries created/updated/deleted timestamps and a
@@ -74,6 +74,11 @@ export async function migrateDbIfNeeded(db: SQLiteDatabase) {
       await db.execAsync('ROLLBACK').catch(() => {});
       throw err;
     }
+  }
+
+  if (current < 3) {
+    // Girl / boy look per baby. NULL = not set (neutral look).
+    await db.execAsync(`ALTER TABLE babies ADD COLUMN sex TEXT; PRAGMA user_version = 3;`);
   }
 }
 

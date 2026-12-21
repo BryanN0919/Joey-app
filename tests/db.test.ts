@@ -153,3 +153,15 @@ test('db: invites are single use, expire, can be revoked; removal cuts access', 
   await assert.rejects(as(mom, 'select public.remove_caregiver($1)', [momC]), /last_full_caregiver/);
   await assert.rejects(as(mom, 'select public.set_caregiver_permission($1, $2)', [momC, 'view']), /last_full_caregiver/);
 });
+
+test('db: baby sex is stored, kept when an older phone leaves it out, and limited to girl/boy', async () => {
+  const sexOf = async () => (await as(mom, 'select sex from public.babies where id = $1', [baby]))[0].sex;
+  const base = { id: baby, name: 'Mia', birth_date: '2026-08-01', created_at: T0 };
+  assert.equal((await push(mom, 'babies', { ...base, sex: 'girl', updated_at: T0 + 100, version: 10 })).status, 'ok');
+  assert.equal(await sexOf(), 'girl');
+  assert.equal((await push(mom, 'babies', { ...base, updated_at: T0 + 101, version: 11 })).status, 'ok'); // no sex key
+  assert.equal(await sexOf(), 'girl');
+  assert.equal((await push(mom, 'babies', { ...base, sex: null, updated_at: T0 + 102, version: 12 })).status, 'ok');
+  assert.equal(await sexOf(), null);
+  assert.notEqual((await push(mom, 'babies', { ...base, sex: 'other', updated_at: T0 + 103, version: 13 })).status, 'ok');
+});

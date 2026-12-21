@@ -1,14 +1,17 @@
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, TextInput, View } from 'react-native';
+import { Alert, Image, KeyboardAvoidingView, Platform, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { Button, Card, Screen, SectionLabel, T } from '@/components/ui';
+import { SexPicker } from '@/components/SexPicker';
 import { TimeField } from '@/components/TimeField';
 import { useAuth } from '@/data/auth/AuthProvider';
 import { setUpBaby } from '@/data/actions';
 import { usePendingInvite } from '@/data/pendingInvite';
 import { toISODate } from '@/lib/time';
-import { useTheme } from '@/theme/theme';
+import type { BabySex } from '@/data/types';
+import { brandFor, useTheme } from '@/theme/theme';
+import { brands } from '@/theme/tokens';
 import { fonts, radius } from '@/theme/tokens';
 
 /**
@@ -18,13 +21,17 @@ import { fonts, radius } from '@/theme/tokens';
 export default function Setup() {
   const db = useSQLiteContext();
   const { account } = useAuth();
-  const { c } = useTheme();
+  const { c, look, dark } = useTheme();
   const router = useRouter();
   usePendingInvite();
   const [name, setName] = useState('');
   const [me, setMe] = useState('');
   const [birth, setBirth] = useState(() => Date.now());
+  const [sex, setSex] = useState<BabySex | null>(null);
   const [saving, setSaving] = useState(false);
+  // Preview the girl / boy look as soon as it's picked; the whole app follows once saved.
+  const brand = brandFor(sex, look);
+  const accent = look === 'night' ? c.primary : brands[brand.key][dark ? 'dark' : 'light'].primary;
 
   const input = {
     minHeight: 52,
@@ -41,7 +48,7 @@ export default function Setup() {
   const save = async () => {
     setSaving(true);
     try {
-      await setUpBaby(db, me.trim() || 'You', account?.id ?? null, { name: name.trim(), birthDate: toISODate(new Date(birth)) });
+      await setUpBaby(db, me.trim() || 'You', account?.id ?? null, { name: name.trim(), birthDate: toISODate(new Date(birth)), sex });
     } catch (err) {
       console.warn('[joey] setup failed', err);
       setSaving(false);
@@ -55,7 +62,8 @@ export default function Setup() {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Screen bottomPad={40}>
         <View style={{ gap: 6, marginTop: 24, marginBottom: 8 }}>
-          <T size={44} weight="800" color={c.primary} style={{ letterSpacing: -1 }}>
+          {brand.mascot ? <Image source={brand.mascot} resizeMode="contain" accessibilityIgnoresInvertColors style={{ width: 150, height: 143, alignSelf: 'center' }} /> : null}
+          <T size={44} weight="800" color={accent} style={{ letterSpacing: -1 }}>
             Joey
           </T>
           <T size={17} muted>
@@ -73,11 +81,19 @@ export default function Setup() {
         </Card>
 
         <View style={{ gap: 8 }}>
+          <SectionLabel>Girl or boy</SectionLabel>
+          <SexPicker value={sex} onChange={setSex} />
+          <T size={12} muted>
+            Picks the kangaroo and colors for {name.trim() || 'your baby'}'s screens. Optional.
+          </T>
+        </View>
+
+        <View style={{ gap: 8 }}>
           <SectionLabel>Your name</SectionLabel>
           <TextInput value={me} onChangeText={setMe} placeholder="Shown on entries you log" placeholderTextColor={c.muted} autoCapitalize="words" accessibilityLabel="Your name" style={input} />
         </View>
 
-        <Button label={saving ? 'Saving…' : 'Continue'} big disabled={!name.trim() || saving} onPress={save} style={{ marginTop: 8 }} />
+        <Button label={saving ? 'Saving…' : 'Continue'} big color={accent} disabled={!name.trim() || saving} onPress={save} style={{ marginTop: 8 }} />
         <Button label="I have an invite" variant="ghost" disabled={saving} onPress={() => router.push('/join')} />
         <T size={12} muted style={{ textAlign: 'center' }}>
           Saved on this phone and works offline. Invite caregivers any time in More.

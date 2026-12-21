@@ -1,4 +1,4 @@
-import { Pressable, View } from 'react-native';
+import { Image, Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import * as Haptics from 'expo-haptics';
@@ -18,7 +18,7 @@ import type { AnyEntry, Units } from '@/data/types';
 import { canLog } from '@/lib/permissions';
 import { nextNapWindow } from '@/lib/sleep';
 import { describeEntry, formatAmount, summarizeDay } from '@/lib/summary';
-import { DAY, formatAgo, formatClock, formatDuration, formatShortDate, startOfDay } from '@/lib/time';
+import { DAY, formatAgo, formatClock, formatAge, formatDuration, formatShortDate, startOfDay } from '@/lib/time';
 import { elapsed, isRunning, runningSide } from '@/lib/timer';
 import { useTheme } from '@/theme/theme';
 import type { CategoryKey } from '@/theme/tokens';
@@ -31,7 +31,7 @@ export default function Home() {
   const baby = useBaby();
   const { settings, timer } = useApp();
   const tabPad = useTabPad();
-  const { c, cat, dark } = useTheme();
+  const { c, cat, dark, brand } = useTheme();
   const now = useNow(1000);
   const dayStart = startOfDay(now);
   const person = useMe();
@@ -84,6 +84,24 @@ export default function Home() {
         <BabySwitcher note={[formatShortDate(now), syncNote].filter(Boolean).join(' · ')} />
         <IconButton icon={settings.nightMode ? 'sun' : 'sleep'} label={settings.nightMode ? 'Turn off Night Mode' : 'Turn on Night Mode'} onPress={() => setSetting(db, 'nightMode', !settings.nightMode)} />
       </Row>
+
+      {/* Girl / boy brand card. Hidden in Night Mode and when no sex is set. */}
+      {brand.mascot && !settings.nightMode ? (
+        <View style={{ backgroundColor: brand.tint, borderRadius: 26, paddingVertical: 14, paddingLeft: 20, paddingRight: 112, minHeight: 96, justifyContent: 'center', overflow: 'hidden' }}>
+          <T size={20} weight="800" color={c.primary}>
+            {greeting(now)}, {baby.name}!
+          </T>
+          <T size={13} weight="600" muted>
+            {formatAge(baby.birthDate, now)} old today
+          </T>
+          <Image
+            source={brand.mascot}
+            resizeMode="contain"
+            accessibilityIgnoresInvertColors
+            style={{ position: 'absolute', right: 4, bottom: -10, width: 112, height: 107 }}
+          />
+        </View>
+      ) : null}
 
       {/* Sleep hero */}
       <Pressable accessibilityRole="button" accessibilityLabel={mayLog ? 'Open sleep log' : 'Open sleep'} onPress={() => (mayLog ? router.push('/log/sleep') : router.navigate('/sleep'))}>
@@ -306,4 +324,9 @@ function QuickTile({ k, label, icon, onPress }: { k?: CategoryKey; label: string
       </T>
     </Pressable>
   );
+}
+
+function greeting(now: number) {
+  const h = new Date(now).getHours();
+  return h < 5 ? 'Sweet dreams' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
 }

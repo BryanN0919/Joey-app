@@ -6,7 +6,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { SQLiteProvider } from 'expo-sqlite';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold, useFonts } from '@expo-google-fonts/nunito';
-import { AppStateProvider, useApp } from '@/data/AppState';
+import { AppStateProvider, useApp, useBaby } from '@/data/AppState';
 import { AuthProvider, useAuth } from '@/data/auth/AuthProvider';
 import { DATABASE_NAME, migrateDbIfNeeded } from '@/data/db';
 import { SyncProvider, useSync } from '@/data/sync/SyncProvider';
@@ -38,6 +38,7 @@ export default function RootLayout() {
 
 function Themed() {
   const { settings, ready: dataReady } = useApp();
+  const baby = useBaby();
   const { account } = useAuth();
   const scheme = useColorScheme();
   const { appearance, nightMode } = settings;
@@ -52,7 +53,7 @@ function Themed() {
   }, [ready]);
   if (!ready) return null; // the splash screen is still up
   return (
-    <ThemeProvider look={look}>
+    <ThemeProvider look={look} sex={baby.sex}>
       <ToastProvider>
         <AppStack />
       </ToastProvider>

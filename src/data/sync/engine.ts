@@ -16,7 +16,7 @@ const BATCH = 200;
 const COLUMNS: Record<Table, string[]> = {
   families: ['id', 'name', 'created_at', 'updated_at', 'deleted_at', 'version'],
   caregivers: ['id', 'family_id', 'account_id', 'display_name', 'role', 'avatar_color', 'permission', 'created_at', 'updated_at', 'deleted_at', 'version'],
-  babies: ['id', 'family_id', 'name', 'birth_date', 'created_at', 'updated_at', 'deleted_at', 'version'],
+  babies: ['id', 'family_id', 'name', 'birth_date', 'sex', 'created_at', 'updated_at', 'deleted_at', 'version'],
   entries: ['id', 'family_id', 'baby_id', 'type', 'start_time', 'end_time', 'notes', 'data', 'created_by', 'updated_by', 'created_at', 'updated_at', 'deleted_at', 'version'],
   active_timers: ['id', 'family_id', 'baby_id', 'type', 'segments', 'started_by', 'created_at', 'updated_at', 'deleted_at', 'version'],
 };
@@ -162,9 +162,11 @@ async function applyRow(db: SQLiteDatabase, table: Table, row: Row): Promise<boo
     }
   }
   const cols = COLUMNS[table];
+  // A column the server doesn't send yet (its migration not applied) keeps the phone's value.
+  const updated = cols.slice(1).filter((c) => c in row);
   await db.runAsync(
     `INSERT INTO ${table} (${cols.join(', ')}, synced) VALUES (${cols.map(() => '?').join(', ')}, 1)
-     ON CONFLICT (id) DO UPDATE SET ${cols.slice(1).map((c) => `${c} = excluded.${c}`).join(', ')}, synced = 1
+     ON CONFLICT (id) DO UPDATE SET ${updated.map((c) => `${c} = excluded.${c}`).join(', ')}, synced = 1
      WHERE ${table}.synced != 0 OR excluded.deleted_at IS NOT NULL`,
     ...cols.map((c) => (JSON_COLUMNS.includes(c) ? JSON.stringify(row[c]) : (row[c] ?? null))),
   );

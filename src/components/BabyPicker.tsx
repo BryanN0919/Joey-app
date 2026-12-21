@@ -1,17 +1,32 @@
 import { useEffect, useRef } from 'react';
-import { Alert, Pressable, View } from 'react-native';
+import { Alert, Image, Pressable, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useApp, useBaby } from '@/data/AppState';
 import { useNow } from '@/data/hooks';
 import { selectBaby } from '@/data/repo';
 import { formatAge } from '@/lib/time';
-import { useTheme } from '@/theme/theme';
+import type { BabySex } from '@/data/types';
+import { brandFor, useTheme } from '@/theme/theme';
 import { Icon } from './Icon';
 import { Chip, Row, T } from './ui';
 
-export function BabyAvatar({ name, size = 44 }: { name: string; size?: number }) {
-  const k = useTheme().cat('breast');
+/** The baby's kangaroo (girl / boy look), or their initial when no sex is set. */
+export function BabyAvatar({ name, sex, size = 44 }: { name: string; sex?: BabySex | null; size?: number }) {
+  const { cat, look } = useTheme();
+  const k = cat('breast');
+  const brand = brandFor(sex, look);
+  if (brand.face) {
+    return (
+      <View
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: brand.tint, overflow: 'hidden', alignItems: 'center', justifyContent: 'flex-end' }}
+      >
+        <Image source={brand.face} resizeMode="contain" style={{ width: size * 1.15, height: size * 1.0, marginBottom: -size * 0.06, opacity: look === 'night' ? 0.55 : 1 }} />
+      </View>
+    );
+  }
   return (
     <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: k.tile, alignItems: 'center', justifyContent: 'center' }}>
       <T size={Math.round(size * 0.4)} weight="800" color={k.icon}>
@@ -35,7 +50,7 @@ export function BabySwitcher({ note }: { note?: string | null }) {
       onPress={() => router.push('/baby/switch')}
       style={{ flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 }}
     >
-      <BabyAvatar name={baby.name} />
+      <BabyAvatar name={baby.name} sex={baby.sex} />
       <View style={{ flexShrink: 1 }}>
         <Row gap={4}>
           <T size={20} weight="800" numberOfLines={1} style={{ flexShrink: 1 }}>

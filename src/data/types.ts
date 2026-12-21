@@ -152,11 +152,15 @@ export type ActiveTimer = {
   updatedAt: number;
 };
 
+/** Picks the girl or boy look for this baby's screens; null shows the neutral Joey look. */
+export type BabySex = 'girl' | 'boy';
+
 export type Baby = {
   id: string;
   familyId: string;
   name: string;
   birthDate: string; // YYYY-MM-DD
+  sex: BabySex | null;
 };
 
 export type Permission = 'full' | 'log' | 'view';

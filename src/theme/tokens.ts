@@ -132,3 +132,23 @@ export const fonts = {
   '800': 'Nunito_800ExtraBold',
 } as const;
 export type Weight = keyof typeof fonts;
+
+/**
+ * Brand looks by the baby's sex. `primary` replaces the palette's primary (tab bar, buttons, links);
+ * `tint` is the soft background behind the mascot. Night Mode ignores these: amber only at 3 a.m.
+ */
+export type BrandKey = 'girl' | 'boy' | 'neutral';
+export const brands: Record<BrandKey, { light: { primary: string; onPrimary: string; tint: string }; dark: { primary: string; onPrimary: string; tint: string } }> = {
+  girl: {
+    light: { primary: '#B03E68', onPrimary: '#FFFFFF', tint: '#F7D9E3' },
+    dark: { primary: '#F49AB9', onPrimary: '#2A0A18', tint: '#3A1F33' },
+  },
+  boy: {
+    light: { primary: '#2A6C9F', onPrimary: '#FFFFFF', tint: '#D5E7F6' },
+    dark: { primary: '#86BEEC', onPrimary: '#061323', tint: '#16304D' },
+  },
+  neutral: {
+    light: { primary: light.primary, onPrimary: light.onPrimary, tint: '#F7D9E3' },
+    dark: { primary: dark.primary, onPrimary: dark.onPrimary, tint: '#22344F' },
+  },
+};

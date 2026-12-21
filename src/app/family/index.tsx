@@ -74,7 +74,7 @@ export default function Family() {
       <Card style={{ gap: 12 }}>
         {babies.map((b) => (
           <Row key={b.id} gap={12}>
-            <BabyAvatar name={b.name} />
+            <BabyAvatar name={b.name} sex={b.sex} />
             <View style={{ flex: 1 }}>
               <T size={16} weight="800">
                 {b.name}
