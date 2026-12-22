@@ -7,7 +7,7 @@ export type JoeyMood = 'idle' | 'wave' | 'sleep' | 'cheer';
  * The kangaroo, alive. Built from one still image with motion and small overlays:
  * - wave:  a happy wiggle and hop with a waving paw (plays once, then idles)
  * - sleep: slow breathing, a sleepy tilt and floating "z"s (loops)
- * - cheer: a double jump with a burst of stars (plays once, then idles)
+ * - cheer: three happy jumps with a burst of stars (plays once, then idles)
  * - idle:  gentle breathing
  * Respects Reduce Motion: shows the still image (and the "z"s / stars without movement).
  * Uses the built-in Animated API with the native driver, so it runs in Expo Go.
@@ -71,9 +71,9 @@ export function JoeyMascot({
         Animated.parallel([to(lift, 0, 240, Easing.in(Easing.quad)), to(scale, 1, 240)]),
       ]);
       anim = Animated.parallel([
-        Animated.sequence([jump(), jump()]),
-        Animated.sequence([to(rot, -5, 200), to(rot, 5, 240), to(rot, 0, 200)]),
-        to(fx, 1, 1100, Easing.out(Easing.cubic)),
+        Animated.sequence([jump(), jump(), jump()]),
+        Animated.sequence([to(rot, -6, 220), to(rot, 6, 300), to(rot, -4, 300), to(rot, 0, 240)]),
+        to(fx, 1, 1500, Easing.out(Easing.cubic)),
       ]);
     } else if (mood === 'sleep') {
       anim = Animated.parallel([

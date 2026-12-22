@@ -1,14 +1,15 @@
-// "Joey, cheer!" — fired when a new milestone is saved on this phone. Home's kangaroo listens.
-type Listener = () => void;
-const listeners = new Set<Listener>();
+// "Joey, cheer!" — set when a new milestone is saved on this phone. Home plays it the next time
+// it's on screen (after the log sheet has closed), so the cheer is actually seen.
+const FRESH_MS = 5 * 60_000;
+let pendingSince: number | null = null;
 
 export function celebrate() {
-  for (const l of listeners) l();
+  pendingSince = Date.now();
 }
 
-export function onCelebrate(listener: Listener): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
+/** True once per milestone, if it was saved in the last few minutes. */
+export function takeCelebration(now = Date.now()): boolean {
+  const due = pendingSince !== null && now - pendingSince < FRESH_MS;
+  pendingSince = null;
+  return due;
 }

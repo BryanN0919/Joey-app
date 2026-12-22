@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import * as Haptics from 'expo-haptics';
 import { BabySwitcher } from '@/components/BabyPicker';
@@ -11,7 +11,7 @@ import { useTabPad } from '@/components/TimerPill';
 import { useToast } from '@/components/Toast';
 import { Button, Card, IconButton, Row, Screen, T } from '@/components/ui';
 import { useApp, useBaby, useMe } from '@/data/AppState';
-import { onCelebrate } from '@/data/celebrate';
+import { takeCelebration } from '@/data/celebrate';
 import { startSleep, stopSleep, undoStopSleep } from '@/data/actions';
 import { useLiveQuery, useNow } from '@/data/hooks';
 import { usePendingInvite } from '@/data/pendingInvite';
@@ -85,7 +85,14 @@ export default function Home() {
   useEffect(() => {
     wavedThisLaunch = true;
   }, []);
-  useEffect(() => onCelebrate(() => setTimeout(() => setJoeyMoment('cheer'), 350)), []); // after the sheet closes
+  // A milestone was just saved: cheer once Home is back on screen and the sheet has slid away.
+  useFocusEffect(
+    useCallback(() => {
+      if (!takeCelebration()) return;
+      const t = setTimeout(() => setJoeyMoment('cheer'), 450);
+      return () => clearTimeout(t);
+    }, []),
+  );
   const joeyMood: JoeyMood = joeyMoment ?? (asleep ? 'sleep' : 'idle');
 
   return (
@@ -98,7 +105,7 @@ export default function Home() {
 
       {/* Girl / boy brand card. Hidden in Night Mode and when no sex is set. */}
       {brand.mascot && !settings.nightMode ? (
-        <View style={{ backgroundColor: brand.tint, borderRadius: 26, paddingVertical: 14, paddingLeft: 20, paddingRight: 116, minHeight: 112, justifyContent: 'center', overflow: 'hidden' }}>
+        <View style={{ backgroundColor: brand.tint, borderRadius: 26, paddingVertical: 14, paddingLeft: 20, paddingRight: 116, minHeight: 112, justifyContent: 'center', zIndex: 1 }}>
           <T size={20} weight="800" color={c.primary}>
             {greeting(now)}, {baby.name}!
           </T>
