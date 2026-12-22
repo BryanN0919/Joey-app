@@ -63,6 +63,8 @@ export function cleanSolids(data: SolidsData, meals: Entry<'solids'>[], time: nu
       amount: f.amount,
       reaction: f.reaction,
       firstTime: isFirstTime(meals, f.name, time, excludeId) || undefined,
+      ...(f.barcode ? { barcode: f.barcode } : {}),
+      ...(f.allergens?.length ? { allergens: f.allergens } : {}),
       ...(f.allergic ? { allergic: true, symptoms: f.symptoms, severity: f.severity } : {}),
     }),
   );

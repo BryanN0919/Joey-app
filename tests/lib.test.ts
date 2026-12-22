@@ -102,6 +102,7 @@ test('day summary', () => {
     entry({ type: 'sleep', startTime: at(8, 30), endTime: at(10), data: { kind: 'nap' } }),
     entry({ type: 'bottle', startTime: at(7), data: { amount: 4, unit: 'oz', contents: 'breast_milk', leftover: 0.5 } }),
     entry({ type: 'breast', startTime: at(10, 5), data: { leftSeconds: 720, rightSeconds: 0, lastSide: 'left' } }),
+    entry({ type: 'solids', startTime: at(11, 30), data: { foods: [{ name: 'Avocado' }] } }),
     entry({ type: 'diaper', startTime: at(6, 40), data: { kind: 'both' } }),
     entry({ type: 'diaper', startTime: at(11, 16), data: { kind: 'wet' } }),
     entry({ type: 'diaper', startTime: at(11, 20), data: { kind: 'wet' }, deletedAt: 1 }),
@@ -109,7 +110,7 @@ test('day summary', () => {
   const s = summarizeDay(entries, day, day + DAY, at(12), 'oz');
   assert.equal(s.sleepMs, 8 * HOUR); // 6.5h of the night inside today + 1.5h nap
   assert.equal(s.naps, 1);
-  assert.equal(s.feeds, 2);
+  assert.equal(s.feeds, 3); // bottle, breastfeed and the solids meal
   assert.equal(s.bottleAmount, 3.5);
   assert.equal(s.wet, 2);
   assert.equal(s.dirty, 1);

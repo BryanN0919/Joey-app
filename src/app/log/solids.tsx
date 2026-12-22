@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { View } from 'react-native';
 import { Button, Card, Chip, ChipGroup, IconButton, Row, T, ToggleRow } from '@/components/ui';
 import { Field, LogSheet, MultiChips, Tip, useLogForm } from '@/components/log';
@@ -6,8 +7,11 @@ import { TextField } from '@/components/TextField';
 import { TimeField } from '@/components/TimeField';
 import { useLiveQuery, useNow } from '@/data/hooks';
 import { entriesOfType } from '@/data/repo';
+import { takeScannedFood } from '@/data/scanResult';
 import type { SolidFood, SolidsData } from '@/data/types';
+import { allergenWarnings } from '@/lib/foodLabels';
 import { cleanSolids, hasFood, isFirstTime, triedFoods } from '@/lib/health';
+import { formatShortDate } from '@/lib/time';
 import { ALLERGY, COMMON_FOODS, FOOD_AMOUNTS, MEALS, REACTIONS, SEVERITY } from '@/lib/options';
 import { useTheme } from '@/theme/theme';
 
@@ -24,6 +28,15 @@ export default function LogSolids() {
     setFoods(e.data.foods);
   });
   const meals = useLiveQuery((d) => entriesOfType(d, form.baby.id, 'solids'), ['entries'], [form.baby.id]);
+  const router = useRouter();
+
+  // Back from the label scanner: add the scanned food to this meal.
+  useFocusEffect(
+    useCallback(() => {
+      const food = takeScannedFood();
+      if (food) setFoods((list) => (hasFood(list, food.name) ? list : [...list, food]));
+    }, []),
+  );
 
   const typed = search.trim();
   const tried = triedFoods(meals ?? []);
@@ -47,6 +60,7 @@ export default function LogSolids() {
 
       <TextField label="Add a food" value={search} onChangeText={setSearch} placeholder="Search or type a new food" maxLength={60} returnKeyType="done" submitBehavior="submit" onSubmitEditing={() => typed && add(typed)} />
       {isNew ? <Button label={`Add "${typed}"`} icon="plus" variant="outline" color={k.icon} onPress={() => add(typed)} /> : null}
+      <Button label="Scan a label" icon="scan" variant="outline" color={k.icon} onPress={() => router.push('/scan')} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {matches.map((f) => (
           <Chip key={f} label={f} selected={false} onPress={() => add(f)} color={k.icon} />
@@ -70,6 +84,18 @@ export default function LogSolids() {
             </View>
             <IconButton icon="close" label={`Remove ${f.name}`} onPress={() => setFoods(foods.filter((_, n) => n !== i))} />
           </Row>
+          {f.allergens?.length ? (
+            <T size={14} weight="700" muted>
+              Contains {f.allergens.join(', ')}
+            </T>
+          ) : null}
+          {meals && f.barcode
+            ? allergenWarnings({ barcode: f.barcode, name: f.name, allergens: f.allergens ?? [], traces: [] }, meals.filter((m) => m.id !== form.id)).map((w) => (
+                <Tip key={w.food} tone="danger">
+                  {`${form.baby.name || 'Your baby'} had an allergic reaction to ${w.food} on ${formatShortDate(w.when)}${w.allergen ? `, which also contains ${w.allergen}` : ''}. Check with your pediatrician before giving it.`}
+                </Tip>
+              ))
+            : null}
           <Field label="Amount">
             <ChipGroup options={FOOD_AMOUNTS} value={f.amount} onChange={(amount) => change(i, { amount })} color={k.icon} />
           </Field>

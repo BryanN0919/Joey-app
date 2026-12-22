@@ -69,16 +69,9 @@ function AppStack() {
   const stage = stageFor({ accountId: account?.id ?? null, hasBaby: !!baby, ownerId: me?.accountId ?? null, checked });
   const start = STAGE_START[stage];
   const sheet = { presentation: 'modal' as const, contentStyle: { backgroundColor: c.ground } };
-  // Log sheets (spec: "half → full height"): a native bottom sheet that follows your thumb. It opens
-  // at about two thirds, drags up to full height (or scrolls there), and drags down to close.
-  const logSheet = {
-    presentation: 'formSheet' as const,
-    sheetAllowedDetents: [0.66, 1],
-    sheetCornerRadius: 28,
-    sheetGrabberVisible: false, // the sheet draws its own grabber in Joey's colors
-    sheetExpandsWhenScrolledToEdge: true,
-    contentStyle: { backgroundColor: c.ground },
-  };
+  // Log sheets use the standard iOS sheet: it follows your thumb when dragged down to close.
+  // (A detented form sheet blocked taps on the Cancel / Save header at the top of the sheet.)
+  const logSheet = sheet;
   return (
     <>
       <StatusBar style={dark ? 'light' : 'dark'} />
@@ -109,6 +102,7 @@ function AppStack() {
           <Stack.Screen name="log/activity" options={logSheet} />
           <Stack.Screen name="log/note" options={logSheet} />
           <Stack.Screen name="log/milestone" options={logSheet} />
+          <Stack.Screen name="scan" options={{ presentation: 'fullScreenModal' }} />
         </Stack.Protected>
         <Stack.Protected guard={stage === 'welcome'} redirectTo={start}>
           <Stack.Screen name="(auth)" />

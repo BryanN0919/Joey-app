@@ -30,6 +30,7 @@ const PATHS: Record<string, string> = {
   edit: 'M4 20h4L19 9l-4-4L4 16z',
   trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
   check: 'M5 12.5l4.5 4.5L19 7.5',
+  scan: 'M4 8V5h3 M17 5h3v3 M20 16v3h-3 M7 19H4v-3 M8 9v6 M11 9v6 M14 9v6 M16.5 9v6',
   info: 'M12 11v5M12 8h.01',
   calendar: 'M3.5 10h17M8 3v4M16 3v4',
   bars: 'M8 4v16M16 4v16',

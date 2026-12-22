@@ -60,6 +60,9 @@ export type SolidFood = {
   severity?: Severity;
   /** Worked out when the meal is saved. */
   firstTime?: boolean;
+  /** Set when the food came from a scanned label, so later scans can be checked against reactions. */
+  barcode?: string;
+  allergens?: string[];
 };
 export type SolidsData = { meal?: 'breakfast' | 'lunch' | 'dinner' | 'snack'; foods: SolidFood[] };
 

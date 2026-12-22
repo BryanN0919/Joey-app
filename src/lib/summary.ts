@@ -40,7 +40,8 @@ export function summarizeDay(entries: AnyEntry[], dayStart: number, dayEnd: numb
       continue;
     }
     if (e.startTime < dayStart || e.startTime >= dayEnd) continue;
-    if (e.type === 'breast') s.feeds += 1;
+    // Every feeding counts: breastfeeds, bottles and solids meals (the Timeline's Feeding filter).
+    if (e.type === 'breast' || e.type === 'solids') s.feeds += 1;
     if (e.type === 'bottle') {
       s.feeds += 1;
       s.bottleAmount += toUnit(bottleConsumed(e.data), e.data.unit, unit);
