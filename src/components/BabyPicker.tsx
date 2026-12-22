@@ -21,9 +21,10 @@ export function BabyAvatar({ name, sex, size = 44 }: { name: string; sex?: BabyS
       <View
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
-        style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: brand.tint, overflow: 'hidden', alignItems: 'center', justifyContent: 'flex-end' }}
+        style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: brand.tint, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}
       >
-        <Image source={brand.face} resizeMode="contain" style={{ width: size * 1.15, height: size * 1.0, marginBottom: -size * 0.06, opacity: look === 'night' ? 0.55 : 1 }} />
+        {/* The face crop is square and centered on the head, so it fills the circle evenly. */}
+        <Image source={brand.face} resizeMode="contain" style={{ width: size * 0.96, height: size * 0.96, opacity: look === 'night' ? 0.55 : 1 }} />
       </View>
     );
   }

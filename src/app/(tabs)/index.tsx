@@ -87,19 +87,17 @@ export default function Home() {
 
       {/* Girl / boy brand card. Hidden in Night Mode and when no sex is set. */}
       {brand.mascot && !settings.nightMode ? (
-        <View style={{ backgroundColor: brand.tint, borderRadius: 26, paddingVertical: 14, paddingLeft: 20, paddingRight: 112, minHeight: 96, justifyContent: 'center', overflow: 'hidden' }}>
+        <View style={{ backgroundColor: brand.tint, borderRadius: 26, paddingVertical: 14, paddingLeft: 20, paddingRight: 116, minHeight: 112, justifyContent: 'center', overflow: 'hidden' }}>
           <T size={20} weight="800" color={c.primary}>
             {greeting(now)}, {baby.name}!
           </T>
           <T size={13} weight="600" muted>
             {formatAge(baby.birthDate, now)} old today
           </T>
-          <Image
-            source={brand.mascot}
-            resizeMode="contain"
-            accessibilityIgnoresInvertColors
-            style={{ position: 'absolute', right: 4, bottom: -10, width: 112, height: 107 }}
-          />
+          {/* Vertically centered and fully inside the card (the image is 720×688). */}
+          <View pointerEvents="none" style={{ position: 'absolute', right: 10, top: 6, bottom: 6, width: 104, justifyContent: 'center' }}>
+            <Image source={brand.mascot} resizeMode="contain" accessibilityIgnoresInvertColors style={{ width: 104, height: 100 }} />
+          </View>
         </View>
       ) : null}
 

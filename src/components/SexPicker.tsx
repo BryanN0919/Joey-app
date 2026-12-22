@@ -45,7 +45,7 @@ export function SexPicker({ value, onChange, disabled }: { value: BabySex | null
             }}
           >
             {b.face ? (
-              <Image source={b.face} resizeMode="contain" style={{ width: 76, height: 64, opacity: look === 'night' ? 0.55 : 1 }} />
+              <Image source={b.face} resizeMode="contain" style={{ width: 68, height: 68, opacity: look === 'night' ? 0.55 : 1 }} />
             ) : (
               <View style={{ width: 64, height: 64, alignItems: 'center', justifyContent: 'center' }}>
                 <T size={34} weight="800" color={c.muted}>
