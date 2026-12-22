@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { Field, LogSheet, useLogForm } from '@/components/log';
 import { TextField } from '@/components/TextField';
 import { TimeField } from '@/components/TimeField';
+import { celebrate } from '@/data/celebrate';
 import { useLiveQuery, useNow } from '@/data/hooks';
 import { entriesOfType } from '@/data/repo';
 import type { MilestoneCategory } from '@/data/types';
@@ -29,7 +30,11 @@ export default function LogMilestone() {
       title="Milestone"
       form={form}
       canSave={!!name.trim()}
-      onSave={() => form.save({ name: name.trim(), category }, form.id ? 'Milestone updated' : `🎉 ${name.trim()}!`)}
+      onSave={() => {
+        const isNew = !form.id;
+        form.save({ name: name.trim(), category }, isNew ? `🎉 ${name.trim()}!` : 'Milestone updated');
+        if (isNew) celebrate();
+      }}
     >
       <Field label="Type">
         <ChipGroup allowNone={false} options={MILESTONE_CATEGORIES} value={category} onChange={(v) => v && setCategory(v)} color={k.icon} />

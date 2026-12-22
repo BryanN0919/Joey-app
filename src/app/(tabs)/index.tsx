@@ -1,14 +1,17 @@
-import { Image, Pressable, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import * as Haptics from 'expo-haptics';
 import { BabySwitcher } from '@/components/BabyPicker';
 import { DayBar } from '@/components/DayBar';
+import { JoeyMascot, type JoeyMood } from '@/components/JoeyMascot';
 import { Icon, type IconName } from '@/components/Icon';
 import { useTabPad } from '@/components/TimerPill';
 import { useToast } from '@/components/Toast';
 import { Button, Card, IconButton, Row, Screen, T } from '@/components/ui';
 import { useApp, useBaby, useMe } from '@/data/AppState';
+import { onCelebrate } from '@/data/celebrate';
 import { startSleep, stopSleep, undoStopSleep } from '@/data/actions';
 import { useLiveQuery, useNow } from '@/data/hooks';
 import { usePendingInvite } from '@/data/pendingInvite';
@@ -77,6 +80,14 @@ export default function Home() {
   const nap = !asleep && lastWake ? nextNapWindow(lastWake, baby.birthDate, now) : null;
   const firstDay = lastFeed === null && lastSleep === null && lastDiaper === null && !asleep;
 
+  // Joey's mood: a one-off moment (wave on launch, cheer for a milestone) wins; otherwise sleep with the baby.
+  const [joeyMoment, setJoeyMoment] = useState<'wave' | 'cheer' | null>(() => (wavedThisLaunch ? null : 'wave'));
+  useEffect(() => {
+    wavedThisLaunch = true;
+  }, []);
+  useEffect(() => onCelebrate(() => setTimeout(() => setJoeyMoment('cheer'), 350)), []); // after the sheet closes
+  const joeyMood: JoeyMood = joeyMoment ?? (asleep ? 'sleep' : 'idle');
+
   return (
     <Screen bottomPad={tabPad}>
       {/* Header */}
@@ -94,9 +105,9 @@ export default function Home() {
           <T size={13} weight="600" muted>
             {formatAge(baby.birthDate, now)} old today
           </T>
-          {/* Vertically centered and fully inside the card (the image is 720×688). */}
+          {/* Vertically centered and fully inside the card. Waves on launch, sleeps with the baby, cheers for milestones. */}
           <View pointerEvents="none" style={{ position: 'absolute', right: 10, top: 6, bottom: 6, width: 104, justifyContent: 'center' }}>
-            <Image source={brand.mascot} resizeMode="contain" accessibilityIgnoresInvertColors style={{ width: 104, height: 100 }} />
+            <JoeyMascot source={brand.mascot} size={104} mood={joeyMood} onDone={() => setJoeyMoment(null)} />
           </View>
         </View>
       ) : null}
@@ -323,6 +334,9 @@ function QuickTile({ k, label, icon, onPress }: { k?: CategoryKey; label: string
     </Pressable>
   );
 }
+
+/** Joey waves once per app launch, not every time Home is opened. */
+let wavedThisLaunch = false;
 
 function greeting(now: number) {
   const h = new Date(now).getHours();
