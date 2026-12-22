@@ -6,7 +6,7 @@ import { execSync } from 'node:child_process';
 import { open } from './sqlite';
 import { migrateDbIfNeeded } from '../src/data/db';
 import * as repo from '../src/data/repo';
-import { saveBreastTimer, setUpBaby, startSleep, stopSleep, undoStopSleep } from '../src/data/actions';
+import { editEntry, finishTimer, logEntry, saveBreastTimer, setUpBaby, startSleep, stopSleep, undoFinishedTimer, undoStopSleep } from '../src/data/actions';
 
 const all = (db: any, sql: string) => db.raw.prepare(sql).all().map((r: object) => ({ ...r })) as any[];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -172,4 +172,32 @@ test('local db: baby sex is saved, kept when left out, and cleared with null', a
   assert.equal((await repo.getBaby(db))!.sex, 'girl');
   await repo.saveBaby(db, { id: babyId, name: 'Mia B', birthDate: '2026-08-01', sex: null });
   assert.equal((await repo.getBaby(db))!.sex, null);
+});
+
+test('local db: Undo removes a new entry and puts back an edited one', async () => {
+  const { db, me, babyId } = await fresh();
+  const undoAdd = await logEntry(db, { babyId, type: 'diaper', startTime: 1000, data: { kind: 'wet' } }, me.id);
+  const [added] = await repo.entriesBetween(db, babyId, 0, 10_000);
+  assert.equal(added.type, 'diaper');
+  await undoAdd();
+  assert.equal((await repo.entriesBetween(db, babyId, 0, 10_000)).length, 0);
+
+  const id = await repo.addEntry(db, { babyId, type: 'bottle', startTime: 2000, notes: 'first', data: { amount: 4, unit: 'oz', contents: 'formula' } }, me.id);
+  const undoEdit = await editEntry(db, id, { startTime: 3000, endTime: null, notes: 'second', data: { amount: 6, unit: 'oz', contents: 'formula' } }, me.id);
+  assert.equal((await repo.getEntry(db, id))!.notes, 'second');
+  await undoEdit();
+  const back = (await repo.getEntry(db, id))!;
+  assert.deepEqual([back.startTime, back.notes, back.type === 'bottle' && back.data.amount], [2000, 'first', 4]);
+});
+
+test('local db: Undo after stopping a timer brings the timer back', async () => {
+  const { db, me, babyId } = await fresh();
+  await repo.saveTimer(db, babyId, 'pump', [{ start: 1000 }], me.id);
+  const [timer] = await repo.getTimers(db, babyId);
+  const entryId = await finishTimer(db, timer, me.id, { type: 'pump', data: { destination: 'fridge' } } as never);
+  assert.equal((await repo.getTimers(db, babyId)).length, 0);
+  await undoFinishedTimer(db, entryId, timer, me.id);
+  const [again] = await repo.getTimers(db, babyId);
+  assert.deepEqual([again.type, again.segments], ['pump', [{ start: 1000 }]]);
+  assert.equal((await repo.getEntry(db, entryId))!.deletedAt !== null, true);
 });

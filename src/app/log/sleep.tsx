@@ -7,12 +7,12 @@ import { SheetBaby } from '@/components/BabyPicker';
 import { Icon } from '@/components/Icon';
 import { Ring } from '@/components/Ring';
 import { TimeField } from '@/components/TimeField';
-import { useToast } from '@/components/Toast';
+import { useSaved } from '@/components/Toast';
 import { Button, Card, ChipGroup, LoggedBy, NotesField, Row, Segmented, SectionLabel, Sheet, T, ToggleRow } from '@/components/ui';
 import { useApp, useBaby, useMe } from '@/data/AppState';
-import { startSleep, stopSleep } from '@/data/actions';
+import { editEntry, logEntry, startSleep, stopSleep, undoStopSleep, type Undo } from '@/data/actions';
 import { useLiveQuery, useNow } from '@/data/hooks';
-import { addEntry, clearTimer, deleteEntry, getEntry, saveTimer, sleepOverlaps, updateEntry } from '@/data/repo';
+import { clearTimer, deleteEntry, getEntry, saveTimer, sleepOverlaps } from '@/data/repo';
 import type { SleepData } from '@/data/types';
 import { suggestSleepKind } from '@/lib/sleep';
 import { HOUR, formatClock, formatDuration, formatTimer } from '@/lib/time';
@@ -32,7 +32,7 @@ export default function LogSleep() {
   const { id, manual } = useLocalSearchParams<{ id?: string; manual?: string }>();
   const db = useSQLiteContext();
   const router = useRouter();
-  const toast = useToast();
+  const saved = useSaved();
   const baby = useBaby();
   const { settings, timer } = useApp();
   const { c, cat, dark } = useTheme();
@@ -83,23 +83,24 @@ export default function LogSleep() {
   const endBeforeStart = mode === 'manual' && !still && end <= start;
 
   const saveManual = async () => {
+    let undo: Undo;
     if (still) {
       await saveTimer(db, baby.id, 'sleep', [{ start }], me);
+      undo = () => clearTimer(db, baby.id, 'sleep');
     } else if (id) {
-      await updateEntry(db, id, { startTime: start, endTime: end, notes, data: details }, me);
+      undo = await editEntry(db, id, { startTime: start, endTime: end, notes, data: details }, me);
     } else {
-      await addEntry(db, { babyId: baby.id, type: 'sleep', startTime: start, endTime: end, notes, data: details }, me);
+      undo = await logEntry(db, { babyId: baby.id, type: 'sleep', startTime: start, endTime: end, notes, data: details }, me);
     }
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    toast({ text: id ? 'Sleep updated' : still ? 'Sleep timer started' : 'Sleep saved' });
+    saved(id ? 'Sleep updated' : still ? 'Sleep timer started' : 'Sleep saved', undo);
     router.back();
   };
 
   const stopAndSave = async () => {
     if (!sleepTimer) return;
-    await stopSleep(db, sleepTimer, me, details, notes);
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    toast({ text: 'Sleep saved' });
+    const timer = sleepTimer;
+    const entryId = await stopSleep(db, timer, me, details, notes);
+    saved('Sleep saved', () => undoStopSleep(db, entryId, timer, me));
     router.back();
   };
 

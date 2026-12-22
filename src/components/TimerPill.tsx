@@ -1,7 +1,6 @@
 import { Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import * as Haptics from 'expo-haptics';
 import { useApp, useMe } from '@/data/AppState';
 import { stopSleep, undoStopSleep } from '@/data/actions';
 import { useNow } from '@/data/hooks';
@@ -13,7 +12,7 @@ import { elapsed, isRunning, runningSide, timedActivity } from '@/lib/timer';
 import { formatTimer } from '@/lib/time';
 import { useTheme } from '@/theme/theme';
 import { Icon } from './Icon';
-import { useToast } from './Toast';
+import { useSaved } from './Toast';
 import { T } from './ui';
 
 const ORDER = ['breast', 'pump', 'activity', 'sleep'] as const;
@@ -55,7 +54,7 @@ function TimerPill({ baby, timer, named }: { baby: Baby; timer: ActiveTimer; nam
   const { c, cat, dark } = useTheme();
   const router = useRouter();
   const db = useSQLiteContext();
-  const toast = useToast();
+  const saved = useSaved();
   const now = useNow();
 
   const k = cat(timer.type);
@@ -79,10 +78,9 @@ function TimerPill({ baby, timer, named }: { baby: Baby; timer: ActiveTimer; nam
   };
 
   const onStop = async () => {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     if (timer.type !== 'sleep') return open(); // finished on its own sheet
     const id = await stopSleep(db, timer, me);
-    toast({ text: named ? `${baby.name}'s sleep saved` : 'Sleep saved', actionLabel: 'Undo', onAction: () => undoStopSleep(db, id, timer, me) });
+    saved(named ? `${baby.name}'s sleep saved` : 'Sleep saved', () => undoStopSleep(db, id, timer, me));
   };
 
   return (

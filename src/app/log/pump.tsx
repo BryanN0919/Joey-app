@@ -3,7 +3,7 @@ import { Card, ChipGroup, Row, Segmented, Stepper, T } from '@/components/ui';
 import { Field, LogSheet, useLogForm } from '@/components/log';
 import { SimpleTimer } from '@/components/SimpleTimer';
 import { TimeField } from '@/components/TimeField';
-import { finishTimer } from '@/data/actions';
+import { finishTimer, undoFinishedTimer } from '@/data/actions';
 import { useApp } from '@/data/AppState';
 import { useNow } from '@/data/hooks';
 import type { PumpData } from '@/data/types';
@@ -39,7 +39,10 @@ export default function LogPump() {
   const text = `${form.id ? 'Pumping updated' : 'Pumping logged'} · ${formatAmount(left + right, unit)}`;
   const save = () =>
     mode === 'timer' && t
-      ? form.finish(() => finishTimer(form.db, t, form.me, { type: 'pump', data }, form.notes), text)
+      ? form.finish(async () => {
+          const entryId = await finishTimer(form.db, t, form.me, { type: 'pump', data }, form.notes);
+          return () => undoFinishedTimer(form.db, entryId, t, form.me);
+        }, text)
       : form.save(data, text, { endTime: minutes ? form.time + minutes * MIN : null });
 
   const line = { justifyContent: 'space-between' as const, minHeight: 56, borderBottomWidth: 1, borderBottomColor: c.line };

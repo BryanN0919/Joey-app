@@ -4,7 +4,7 @@ import { Field, LogSheet, useLogForm } from '@/components/log';
 import { SimpleTimer } from '@/components/SimpleTimer';
 import { TextField } from '@/components/TextField';
 import { TimeField } from '@/components/TimeField';
-import { finishTimer } from '@/data/actions';
+import { finishTimer, undoFinishedTimer } from '@/data/actions';
 import { useApp } from '@/data/AppState';
 import { useNow } from '@/data/hooks';
 import type { ActivityData, ActivityKind } from '@/data/types';
@@ -36,7 +36,10 @@ export default function LogActivity() {
 
   const save = () =>
     timed && t
-      ? form.finish(() => finishTimer(form.db, t, form.me, { type: 'activity', data: timed }, form.notes), `${activityLabel(timed)} saved`)
+      ? form.finish(async () => {
+          const entryId = await finishTimer(form.db, t, form.me, { type: 'activity', data: timed }, form.notes);
+          return () => undoFinishedTimer(form.db, entryId, t, form.me);
+        }, `${activityLabel(timed)} saved`)
       : form.save(picked, `${activityLabel(picked)} ${form.id ? 'updated' : 'logged'}`, { endTime: minutes ? form.time + minutes * MIN : null });
 
   return (

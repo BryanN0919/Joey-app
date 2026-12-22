@@ -8,15 +8,15 @@ import { DayBar } from '@/components/DayBar';
 import { JoeyMascot, type JoeyMood } from '@/components/JoeyMascot';
 import { Icon, type IconName } from '@/components/Icon';
 import { useTabPad } from '@/components/TimerPill';
-import { useToast } from '@/components/Toast';
+import { useSaved } from '@/components/Toast';
 import { Button, Card, IconButton, Row, Screen, T } from '@/components/ui';
 import { useApp, useBaby, useMe } from '@/data/AppState';
 import { takeCelebration } from '@/data/celebrate';
-import { startSleep, stopSleep, undoStopSleep } from '@/data/actions';
+import { logEntry, startSleep, stopSleep, undoStopSleep } from '@/data/actions';
 import { useLiveQuery, useNow } from '@/data/hooks';
 import { usePendingInvite } from '@/data/pendingInvite';
 import { syncText, useSync } from '@/data/sync/SyncProvider';
-import { addEntry, deleteEntry, entriesBetween, lastEntryOfTypes, setSetting } from '@/data/repo';
+import { clearTimer, entriesBetween, lastEntryOfTypes, setSetting } from '@/data/repo';
 import type { AnyEntry, Units } from '@/data/types';
 import { canLog } from '@/lib/permissions';
 import { nextNapWindow } from '@/lib/sleep';
@@ -30,7 +30,7 @@ import type { CategoryKey } from '@/theme/tokens';
 export default function Home() {
   const db = useSQLiteContext();
   const router = useRouter();
-  const toast = useToast();
+  const saved = useSaved();
   const baby = useBaby();
   const { settings, timer } = useApp();
   const tabPad = useTabPad();
@@ -64,16 +64,16 @@ export default function Home() {
     if (sleepTimer) {
       const snapshot = sleepTimer;
       const id = await stopSleep(db, sleepTimer, me);
-      toast({ text: 'Sleep saved', actionLabel: 'Undo', onAction: () => undoStopSleep(db, id, snapshot, me) });
+      saved('Sleep saved', () => undoStopSleep(db, id, snapshot, me));
     } else {
       await startSleep(db, baby.id, me);
+      saved('Sleep started', () => clearTimer(db, baby.id, 'sleep'));
     }
   };
 
   const logWet = async () => {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    const id = await addEntry(db, { babyId: baby.id, type: 'diaper', startTime: Date.now(), data: { kind: 'wet' } }, me);
-    toast({ text: 'Wet diaper logged', actionLabel: 'Undo', onAction: () => deleteEntry(db, id) });
+    const undo = await logEntry(db, { babyId: baby.id, type: 'diaper', startTime: Date.now(), data: { kind: 'wet' } }, me);
+    saved('Wet diaper logged', undo);
   };
 
   const nextSide = lastBreast?.type === 'breast' ? (lastBreast.data.lastSide === 'left' ? 'Right' : 'Left') : null;

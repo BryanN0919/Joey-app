@@ -4,14 +4,14 @@ import * as Haptics from 'expo-haptics';
 import { BabySwitcher } from '@/components/BabyPicker';
 import { Icon } from '@/components/Icon';
 import { useTabPad } from '@/components/TimerPill';
-import { useToast } from '@/components/Toast';
+import { useSaved } from '@/components/Toast';
 import { Button, Card, Row, Screen, T } from '@/components/ui';
 import { useOpenEntry } from '@/components/useOpenEntry';
 import { canLog } from '@/lib/permissions';
 import { useApp, useBaby, useMe } from '@/data/AppState';
 import { startSleep, stopSleep, undoStopSleep } from '@/data/actions';
 import { useLiveQuery, useNow } from '@/data/hooks';
-import { entriesBetween, lastEntryOfTypes } from '@/data/repo';
+import { clearTimer, entriesBetween, lastEntryOfTypes } from '@/data/repo';
 import type { Entry } from '@/data/types';
 import { nextNapWindow, planRestOfDay, wakeWindowFor } from '@/lib/sleep';
 import { DAY, formatAge, formatClock, formatDuration, startOfDay } from '@/lib/time';
@@ -21,7 +21,7 @@ import { useTheme } from '@/theme/theme';
 /** S-SLEEP-01 Sleep Home (age-based version; personalized predictions are Premium, later). */
 export default function SleepHome() {
   const db = useSQLiteContext();
-  const toast = useToast();
+  const saved = useSaved();
   const baby = useBaby();
   const { settings, timer } = useApp();
   const tabPad = useTabPad();
@@ -51,8 +51,11 @@ export default function SleepHome() {
     if (sleepTimer) {
       const snap = sleepTimer;
       const id = await stopSleep(db, sleepTimer, me);
-      toast({ text: 'Sleep saved', actionLabel: 'Undo', onAction: () => undoStopSleep(db, id, snap, me) });
-    } else await startSleep(db, baby.id, me);
+      saved('Sleep saved', () => undoStopSleep(db, id, snap, me));
+    } else {
+      await startSleep(db, baby.id, me);
+      saved('Sleep started', () => clearTimer(db, baby.id, 'sleep'));
+    }
   };
 
   const heroFg = dark ? c.ink : '#FFFFFF';

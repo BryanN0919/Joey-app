@@ -6,11 +6,12 @@ import * as Haptics from 'expo-haptics';
 import { SheetBaby } from '@/components/BabyPicker';
 import { Icon } from '@/components/Icon';
 import { TimeField } from '@/components/TimeField';
-import { useToast } from '@/components/Toast';
+import { useSaved } from '@/components/Toast';
 import { Button, Card, ChipGroup, LoggedBy, NotesField, Row, SectionLabel, Sheet, Stepper, T } from '@/components/ui';
 import { useApp, useBaby, useMe } from '@/data/AppState';
+import { editEntry, logEntry } from '@/data/actions';
 import { useNow } from '@/data/hooks';
-import { addEntry, deleteEntry, getEntry, updateEntry } from '@/data/repo';
+import { deleteEntry, getEntry } from '@/data/repo';
 import type { BottleData } from '@/data/types';
 import { formatAmount, toUnit } from '@/lib/summary';
 import { formatClock } from '@/lib/time';
@@ -24,7 +25,7 @@ export default function LogBottle() {
   const { id } = useLocalSearchParams<{ id?: string; manual?: string }>();
   const db = useSQLiteContext();
   const router = useRouter();
-  const toast = useToast();
+  const saved = useSaved();
   const baby = useBaby();
   const { settings } = useApp();
   const { c, cat, dark } = useTheme();
@@ -66,10 +67,10 @@ export default function LogBottle() {
 
   const save = async () => {
     const data: BottleData = { amount, unit, contents, leftover: leftover || undefined };
-    if (id) await updateEntry(db, id, { startTime: time, endTime: null, notes, data }, me);
-    else await addEntry(db, { babyId: baby.id, type: 'bottle', startTime: time, notes, data }, me);
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    toast({ text: `${id ? 'Bottle updated' : 'Bottle logged'} · ${formatAmount(consumed, unit)}` });
+    const undo = id
+      ? await editEntry(db, id, { startTime: time, endTime: null, notes, data }, me)
+      : await logEntry(db, { babyId: baby.id, type: 'bottle', startTime: time, notes, data }, me);
+    saved(`${id ? 'Bottle updated' : 'Bottle logged'} · ${formatAmount(consumed, unit)}`, undo);
     router.back();
   };
 

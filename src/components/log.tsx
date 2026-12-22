@@ -2,15 +2,15 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Alert, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import * as Haptics from 'expo-haptics';
 import { useApp, useBaby, useMe } from '@/data/AppState';
-import { addEntry, deleteEntry, getEntry, updateEntry } from '@/data/repo';
+import { editEntry, logEntry, type Undo } from '@/data/actions';
+import { deleteEntry, getEntry } from '@/data/repo';
 import type { Entry, EntryDataMap, EntryType } from '@/data/types';
 import { formatClock } from '@/lib/time';
 import { useTheme } from '@/theme/theme';
 import { SheetBaby } from './BabyPicker';
 import { Icon } from './Icon';
-import { useToast } from './Toast';
+import { useSaved } from './Toast';
 import { Button, Chip, LoggedBy, NotesField, SectionLabel, Sheet, T } from './ui';
 
 /** State every log sheet shares: time, notes, loading an entry to edit, saving and deleting. */
@@ -18,7 +18,7 @@ export function useLogForm<T extends EntryType>(type: T, load: (e: Entry<T>) => 
   const { id, manual } = useLocalSearchParams<{ id?: string; manual?: string }>();
   const db = useSQLiteContext();
   const router = useRouter();
-  const toast = useToast();
+  const saved = useSaved();
   const baby = useBaby();
   const { id: me, name: myName } = useMe();
   const { settings } = useApp();
@@ -40,27 +40,30 @@ export function useLogForm<T extends EntryType>(type: T, load: (e: Entry<T>) => 
     });
   }, [db, id, type]);
 
-  /** Runs once even if Save is tapped twice, then closes the sheet. */
-  const finish = async (write: () => Promise<unknown>, text: string, action?: { actionLabel: string; onAction: () => void }): Promise<boolean> => {
+  /**
+   * Runs once even if Save is tapped twice, then closes the sheet with a soft haptic, a check and
+   * Undo. `write` returns the Undo for what it did (or nothing when there's nothing to undo).
+   */
+  const finish = async (write: () => Promise<Undo | void>, text: string, action?: { actionLabel: string; onAction: () => void }): Promise<boolean> => {
     if (busy.current) return false;
     busy.current = true;
+    let undo: Undo | void;
     try {
-      await write();
+      undo = await write();
     } catch (err) {
       busy.current = false;
       console.warn('[joey] save failed', err);
       Alert.alert("That didn't save", 'Please try again.');
       return false;
     }
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    toast({ text, ...action });
+    saved(text, undo || null, action);
     router.back();
     return true;
   };
 
   const save = (data: EntryDataMap[T], text: string, opts: { startTime?: number; endTime?: number | null; action?: { actionLabel: string; onAction: () => void } } = {}) => {
     const row = { startTime: opts.startTime ?? time, endTime: opts.endTime ?? null, notes, data };
-    return finish(() => (id ? updateEntry(db, id, row, me) : addEntry(db, { babyId: baby.id, type, ...row }, me)), text, opts.action);
+    return finish(() => (id ? editEntry(db, id, row, me) : logEntry(db, { babyId: baby.id, type, ...row }, me)), text, opts.action);
   };
 
   const remove = () =>

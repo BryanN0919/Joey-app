@@ -1,8 +1,8 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { suggestSleepKind } from '@/lib/sleep';
 import { elapsed, firstStart, isRunning, lastEnd, lastUsedSide } from '@/lib/timer';
-import { addEntry, clearTimer, deleteEntry, ensureFamily, getBaby, getMe, saveBaby, saveTimer, selectBaby } from './repo';
-import type { ActiveTimer, ActivityData, BabySex, BreastData, PumpData, SleepData } from './types';
+import { addEntry, clearTimer, deleteEntry, ensureFamily, getBaby, getEntry, getMe, saveBaby, saveTimer, selectBaby, updateEntry, type NewEntry } from './repo';
+import type { ActiveTimer, ActivityData, BabySex, BreastData, EntryType, PumpData, SleepData } from './types';
 
 /** First-run setup. Saving again updates the same baby instead of adding a second one. */
 export async function setUpBaby(db: SQLiteDatabase, myName: string, accountId: string | null, baby: { name: string; birthDate: string; sex?: BabySex | null }) {
@@ -45,8 +45,30 @@ export async function stopSleep(
 
 /** Undo for "Sleep saved": removes the entry and puts the timer back exactly as it was. */
 export async function undoStopSleep(db: SQLiteDatabase, entryId: string, timer: ActiveTimer, by: string) {
+  await undoFinishedTimer(db, entryId, timer, by);
+}
+
+/** Undo for any timer that was stopped and saved: removes the entry and the timer keeps running. */
+export async function undoFinishedTimer(db: SQLiteDatabase, entryId: string, timer: ActiveTimer, by: string) {
   await deleteEntry(db, entryId);
-  await saveTimer(db, timer.babyId, 'sleep', timer.segments, by);
+  await saveTimer(db, timer.babyId, timer.type, timer.segments, by);
+}
+
+export type Undo = () => Promise<void>;
+
+/** Adds an entry and returns its Undo (removes it again). */
+export async function logEntry<T extends EntryType>(db: SQLiteDatabase, e: NewEntry<T>, by: string): Promise<Undo> {
+  const id = await addEntry(db, e, by);
+  return () => deleteEntry(db, id);
+}
+
+/** Edits an entry and returns its Undo (puts back what it was before this edit). */
+export async function editEntry<T extends EntryType>(db: SQLiteDatabase, id: string, e: Omit<NewEntry<T>, 'id' | 'babyId' | 'type'>, by: string): Promise<Undo> {
+  const before = await getEntry(db, id);
+  await updateEntry(db, id, e, by);
+  return async () => {
+    if (before) await updateEntry(db, id, { startTime: before.startTime, endTime: before.endTime, notes: before.notes, data: before.data }, by);
+  };
 }
 
 export async function saveBreastTimer(

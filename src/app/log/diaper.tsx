@@ -6,11 +6,12 @@ import * as Haptics from 'expo-haptics';
 import { SheetBaby } from '@/components/BabyPicker';
 import { Icon } from '@/components/Icon';
 import { TimeField } from '@/components/TimeField';
-import { useToast } from '@/components/Toast';
+import { useSaved } from '@/components/Toast';
 import { Button, Card, ChipGroup, LoggedBy, NotesField, Row, SectionLabel, Sheet, T, ToggleRow } from '@/components/ui';
 import { useApp, useBaby, useMe } from '@/data/AppState';
+import { editEntry, logEntry } from '@/data/actions';
 import { useNow } from '@/data/hooks';
-import { addEntry, deleteEntry, getEntry, updateEntry } from '@/data/repo';
+import { deleteEntry, getEntry } from '@/data/repo';
 import type { DiaperData } from '@/data/types';
 import { formatClock } from '@/lib/time';
 import { useTheme } from '@/theme/theme';
@@ -43,7 +44,7 @@ export default function LogDiaper() {
   const { id } = useLocalSearchParams<{ id?: string; manual?: string }>();
   const db = useSQLiteContext();
   const router = useRouter();
-  const toast = useToast();
+  const saved = useSaved();
   const baby = useBaby();
   const { settings } = useApp();
   const { c, cat, dark } = useTheme();
@@ -90,10 +91,10 @@ export default function LogDiaper() {
       cream: cream || undefined,
       blowout: blowout || undefined,
     };
-    if (id) await updateEntry(db, id, { startTime: time, endTime: null, notes, data }, me);
-    else await addEntry(db, { babyId: baby.id, type: 'diaper', startTime: time, notes, data }, me);
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    toast({ text: id ? 'Diaper updated' : 'Diaper logged' });
+    const undo = id
+      ? await editEntry(db, id, { startTime: time, endTime: null, notes, data }, me)
+      : await logEntry(db, { babyId: baby.id, type: 'diaper', startTime: time, notes, data }, me);
+    saved(id ? 'Diaper updated' : 'Diaper logged', undo);
     router.back();
   };
 

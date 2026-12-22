@@ -5,12 +5,12 @@ import { useSQLiteContext } from 'expo-sqlite';
 import * as Haptics from 'expo-haptics';
 import { SheetBaby } from '@/components/BabyPicker';
 import { TimeField } from '@/components/TimeField';
-import { useToast } from '@/components/Toast';
+import { useSaved } from '@/components/Toast';
 import { Button, Card, ChipGroup, LoggedBy, NotesField, Row, Segmented, SectionLabel, Sheet, Stepper, T } from '@/components/ui';
 import { useApp, useBaby, useMe } from '@/data/AppState';
-import { saveBreastTimer } from '@/data/actions';
+import { editEntry, logEntry, saveBreastTimer, undoFinishedTimer } from '@/data/actions';
 import { useLiveQuery, useNow } from '@/data/hooks';
-import { addEntry, clearTimer, deleteEntry, getEntry, lastEntryOfTypes, saveTimer, updateEntry } from '@/data/repo';
+import { clearTimer, deleteEntry, getEntry, lastEntryOfTypes, saveTimer } from '@/data/repo';
 import type { BreastData, Side } from '@/data/types';
 import { MIN, formatClock, formatDuration, formatTimer } from '@/lib/time';
 import { elapsed, runningSide, toggleSide } from '@/lib/timer';
@@ -27,7 +27,7 @@ export default function LogBreast() {
   const { id, manual } = useLocalSearchParams<{ id?: string; manual?: string }>();
   const db = useSQLiteContext();
   const router = useRouter();
-  const toast = useToast();
+  const saved = useSaved();
   const baby = useBaby();
   const { settings, timer } = useApp();
   const { c, cat, dark } = useTheme();
@@ -75,19 +75,17 @@ export default function LogBreast() {
 
   const finish = async () => {
     if (!t) return;
-    await saveBreastTimer(db, t, me, { latch }, notes);
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    toast({ text: 'Feed saved' });
+    const entryId = await saveBreastTimer(db, t, me, { latch }, notes);
+    saved('Feed saved', () => undoFinishedTimer(db, entryId, t, me));
     router.back();
   };
 
   const saveManual = async () => {
     const data: BreastData = { leftSeconds: leftMin * 60, rightSeconds: rightMin * 60, lastSide, latch };
     const end = start + (leftMin + rightMin) * MIN;
-    if (id) await updateEntry(db, id, { startTime: start, endTime: end, notes, data }, me);
-    else await addEntry(db, { babyId: baby.id, type: 'breast', startTime: start, endTime: end, notes, data }, me);
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    toast({ text: id ? 'Feed updated' : 'Feed saved' });
+    const row = { startTime: start, endTime: end, notes, data };
+    const undo = id ? await editEntry(db, id, row, me) : await logEntry(db, { babyId: baby.id, type: 'breast', ...row }, me);
+    saved(id ? 'Feed updated' : 'Feed saved', undo);
     router.back();
   };
 
