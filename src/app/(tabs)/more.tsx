@@ -232,7 +232,8 @@ export default function More() {
         </View>
         <View>
           <ToggleRow label="24-hour time" value={settings.use24h} onChange={(v) => setSetting(db, 'use24h', v)} color={c.primary} />
-          <ToggleRow label="Night Mode" value={settings.nightMode} onChange={(v) => setSetting(db, 'nightMode', v)} color={c.primary} last />
+          <ToggleRow label="Night Mode" value={settings.nightMode} onChange={(v) => setSetting(db, 'nightMode', v)} color={c.primary} />
+          <ToggleRow label="Celebration sounds" value={settings.sounds} onChange={(v) => setSetting(db, 'sounds', v)} color={c.primary} last />
         </View>
       </Card>
 

@@ -197,6 +197,8 @@ export type Settings = {
   /** Light or dark; 'system' follows the phone. Night Mode overrides it. */
   appearance: 'system' | 'light' | 'dark';
   nightMode: boolean;
+  /** Celebration sounds (milestone chime). Never played in Night Mode. */
+  sounds: boolean;
 };
 
 export type Units = Pick<Settings, 'units' | 'weight' | 'length' | 'temperature'>;

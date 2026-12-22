@@ -41,8 +41,8 @@ export function useLogForm<T extends EntryType>(type: T, load: (e: Entry<T>) => 
   }, [db, id, type]);
 
   /** Runs once even if Save is tapped twice, then closes the sheet. */
-  const finish = async (write: () => Promise<unknown>, text: string, action?: { actionLabel: string; onAction: () => void }) => {
-    if (busy.current) return;
+  const finish = async (write: () => Promise<unknown>, text: string, action?: { actionLabel: string; onAction: () => void }): Promise<boolean> => {
+    if (busy.current) return false;
     busy.current = true;
     try {
       await write();
@@ -50,11 +50,12 @@ export function useLogForm<T extends EntryType>(type: T, load: (e: Entry<T>) => 
       busy.current = false;
       console.warn('[joey] save failed', err);
       Alert.alert("That didn't save", 'Please try again.');
-      return;
+      return false;
     }
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     toast({ text, ...action });
     router.back();
+    return true;
   };
 
   const save = (data: EntryDataMap[T], text: string, opts: { startTime?: number; endTime?: number | null; action?: { actionLabel: string; onAction: () => void } } = {}) => {

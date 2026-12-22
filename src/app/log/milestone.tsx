@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Card, ChipGroup, Chip } from '@/components/ui';
 import { View } from 'react-native';
 import { Field, LogSheet, useLogForm } from '@/components/log';
 import { TextField } from '@/components/TextField';
 import { TimeField } from '@/components/TimeField';
+import { playMilestoneSound, preloadMilestoneSound } from '@/components/sounds';
 import { celebrate } from '@/data/celebrate';
 import { useLiveQuery, useNow } from '@/data/hooks';
 import { entriesOfType } from '@/data/repo';
@@ -23,6 +24,9 @@ export default function LogMilestone() {
   });
   const logged = useLiveQuery((d) => entriesOfType(d, form.baby.id, 'milestone'), ['entries'], [form.baby.id]) ?? [];
   const reached = new Set(logged.map((e) => e.data.name));
+  useEffect(() => {
+    if (!form.id) preloadMilestoneSound(); // ready to play the moment Save is tapped
+  }, [form.id]);
 
   return (
     <LogSheet
@@ -30,10 +34,13 @@ export default function LogMilestone() {
       title="Milestone"
       form={form}
       canSave={!!name.trim()}
-      onSave={() => {
+      onSave={async () => {
         const isNew = !form.id;
-        form.save({ name: name.trim(), category }, isNew ? `🎉 ${name.trim()}!` : 'Milestone updated');
-        if (isNew) celebrate();
+        const saved = await form.save({ name: name.trim(), category }, isNew ? `🎉 ${name.trim()}!` : 'Milestone updated');
+        if (!saved || !isNew) return;
+        celebrate(); // Joey cheers when Home is back on screen
+        // A ta-da as the sheet closes. Quiet in Night Mode, when Celebration sounds is off, or on silent.
+        if (form.settings.sounds && !form.settings.nightMode) playMilestoneSound();
       }}
     >
       <Field label="Type">
