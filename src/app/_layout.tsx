@@ -69,6 +69,16 @@ function AppStack() {
   const stage = stageFor({ accountId: account?.id ?? null, hasBaby: !!baby, ownerId: me?.accountId ?? null, checked });
   const start = STAGE_START[stage];
   const sheet = { presentation: 'modal' as const, contentStyle: { backgroundColor: c.ground } };
+  // Log sheets (spec: "half → full height"): a native bottom sheet that follows your thumb. It opens
+  // at about two thirds, drags up to full height (or scrolls there), and drags down to close.
+  const logSheet = {
+    presentation: 'formSheet' as const,
+    sheetAllowedDetents: [0.66, 1],
+    sheetCornerRadius: 28,
+    sheetGrabberVisible: false, // the sheet draws its own grabber in Joey's colors
+    sheetExpandsWhenScrolledToEdge: true,
+    contentStyle: { backgroundColor: c.ground },
+  };
   return (
     <>
       <StatusBar style={dark ? 'light' : 'dark'} />
@@ -84,21 +94,21 @@ function AppStack() {
           <Stack.Screen name="baby/add" options={sheet} />
         </Stack.Protected>
         <Stack.Protected guard={stage === 'home' && !!me && canLog(me)} redirectTo={start}>
-          <Stack.Screen name="quick-add" options={sheet} />
-          <Stack.Screen name="log/sleep" options={sheet} />
-          <Stack.Screen name="log/breast" options={sheet} />
-          <Stack.Screen name="log/bottle" options={sheet} />
-          <Stack.Screen name="log/diaper" options={sheet} />
-          <Stack.Screen name="log/solids" options={sheet} />
-          <Stack.Screen name="log/pump" options={sheet} />
-          <Stack.Screen name="log/growth" options={sheet} />
-          <Stack.Screen name="log/medicine" options={sheet} />
-          <Stack.Screen name="log/temperature" options={sheet} />
-          <Stack.Screen name="log/symptom" options={sheet} />
-          <Stack.Screen name="log/doctor" options={sheet} />
-          <Stack.Screen name="log/activity" options={sheet} />
-          <Stack.Screen name="log/note" options={sheet} />
-          <Stack.Screen name="log/milestone" options={sheet} />
+          <Stack.Screen name="quick-add" options={logSheet} />
+          <Stack.Screen name="log/sleep" options={logSheet} />
+          <Stack.Screen name="log/breast" options={logSheet} />
+          <Stack.Screen name="log/bottle" options={logSheet} />
+          <Stack.Screen name="log/diaper" options={logSheet} />
+          <Stack.Screen name="log/solids" options={logSheet} />
+          <Stack.Screen name="log/pump" options={logSheet} />
+          <Stack.Screen name="log/growth" options={logSheet} />
+          <Stack.Screen name="log/medicine" options={logSheet} />
+          <Stack.Screen name="log/temperature" options={logSheet} />
+          <Stack.Screen name="log/symptom" options={logSheet} />
+          <Stack.Screen name="log/doctor" options={logSheet} />
+          <Stack.Screen name="log/activity" options={logSheet} />
+          <Stack.Screen name="log/note" options={logSheet} />
+          <Stack.Screen name="log/milestone" options={logSheet} />
         </Stack.Protected>
         <Stack.Protected guard={stage === 'welcome'} redirectTo={start}>
           <Stack.Screen name="(auth)" />

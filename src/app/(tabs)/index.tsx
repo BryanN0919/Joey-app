@@ -6,6 +6,8 @@ import * as Haptics from 'expo-haptics';
 import { BabySwitcher } from '@/components/BabyPicker';
 import { DayBar } from '@/components/DayBar';
 import { JoeyMascot, type JoeyMood } from '@/components/JoeyMascot';
+import { EmptyState } from '@/components/EmptyState';
+import { RollingText } from '@/components/RollingText';
 import { Icon, type IconName } from '@/components/Icon';
 import { useTabPad } from '@/components/TimerPill';
 import { useSaved } from '@/components/Toast';
@@ -132,9 +134,9 @@ export default function Home() {
                 {asleep ? (isRunning(sleepTimer.segments) ? 'Asleep for' : 'Sleep paused') : 'Awake for'}
               </T>
             </Row>
-            <T size={36} weight="800" style={{ letterSpacing: -0.5 }}>
+            <RollingText size={36} weight="800" style={{ letterSpacing: -0.5 }}>
               {asleep ? formatDuration(elapsed(sleepTimer.segments, now)) : lastWake ? formatDuration(now - lastWake) : '—'}
-            </T>
+            </RollingText>
             <T size={13} weight="600" muted>
               {asleep ? `Started ${formatClock(sleepTimer.segments[0].start, settings.use24h)}` : lastWake ? `Woke ${formatClock(lastWake, settings.use24h)} · by ${lastSleep?.updatedBy}` : 'No sleep logged yet'}
             </T>
@@ -178,14 +180,12 @@ export default function Home() {
       ) : null}
 
       {firstDay && mayLog ? (
-        <Card>
-          <T size={17} weight="800">
-            Log your first feed
-          </T>
-          <T size={14} muted style={{ marginTop: 4 }}>
-            Tap Breast or Bottle below. Joey starts showing patterns and nap windows as soon as you log.
-          </T>
-        </Card>
+        <EmptyState
+          prop="bottle"
+          title="Log your first feed"
+          text="Joey starts showing patterns and nap windows as soon as you log."
+          action={{ label: 'Log a bottle', onPress: () => router.push('/log/bottle') }}
+        />
       ) : null}
 
       {/* Next nap */}
@@ -281,9 +281,9 @@ function SinceCard({ k, icon, label, value, detail, chip, onPress }: { k: Catego
             {label}
           </T>
         </Row>
-        <T size={22} weight="800">
+        <RollingText size={22} weight="800">
           {value}
-        </T>
+        </RollingText>
         <T size={13} weight="600" muted numberOfLines={2}>
           {detail}
         </T>
@@ -302,9 +302,9 @@ function SinceCard({ k, icon, label, value, detail, chip, onPress }: { k: Catego
 function Stat({ value, label }: { value: string; label: string }) {
   return (
     <View style={{ flex: 1, alignItems: 'center', gap: 2 }}>
-      <T size={17} weight="800">
+      <RollingText size={17} weight="800">
         {value}
-      </T>
+      </RollingText>
       <T size={12} muted style={{ textAlign: 'center' }}>
         {label}
       </T>

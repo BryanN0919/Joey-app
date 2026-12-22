@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import { Alert, Pressable, ScrollView, View } from 'react-native';
+import { useRouter, type Href } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { BabySwitcher } from '@/components/BabyPicker';
 import { Icon } from '@/components/Icon';
 import { useTabPad } from '@/components/TimerPill';
 import { useToast } from '@/components/Toast';
+import { EmptyState } from '@/components/EmptyState';
+import { RollingText } from '@/components/RollingText';
 import { Card, IconButton, Row, Screen, T } from '@/components/ui';
 import { TimeField } from '@/components/TimeField';
 import { useOpenEntry } from '@/components/useOpenEntry';
@@ -16,6 +19,7 @@ import { canEdit, canLog } from '@/lib/permissions';
 import { describeEntry, formatAmount, summarizeDay } from '@/lib/summary';
 import { DAY, HOUR, addDays, dayLabel, formatClock, formatDuration, formatLongDate, startOfDay } from '@/lib/time';
 import { useTheme } from '@/theme/theme';
+import type { CategoryKey } from '@/theme/tokens';
 
 const FILTERS: { key: string; label: string; types: EntryType[] | null }[] = [
   { key: 'all', label: 'All', types: null },
@@ -28,6 +32,18 @@ const FILTERS: { key: string; label: string; types: EntryType[] | null }[] = [
   { key: 'notes', label: 'Notes', types: ['note', 'milestone'] },
 ];
 
+/** Joey's empty state for each filter: what he holds up, and what to say. */
+const EMPTY: Record<string, { prop: CategoryKey; today: string; past: string; hint: string; action?: string; route?: Href }> = {
+  all: { prop: 'note', today: 'Nothing logged yet today', past: 'Nothing logged', hint: 'Tap + to add a feed, diaper or nap. It shows up here right away.', action: 'Add an entry', route: '/quick-add' },
+  sleep: { prop: 'sleep', today: 'No sleep logged yet today', past: 'No sleep logged', hint: 'Start the sleep timer when your baby drifts off, or add a nap you missed.', action: 'Log sleep', route: '/log/sleep' },
+  feeding: { prop: 'bottle', today: 'No feeds yet today', past: 'No feeds logged', hint: 'Log a breastfeed, bottle or solids to see the day take shape.', action: 'Log a bottle', route: '/log/bottle' },
+  diaper: { prop: 'diaper', today: 'No diapers yet today', past: 'No diapers logged', hint: 'Wet and dirty counts help spot patterns, especially in the newborn weeks.', action: 'Log a diaper', route: '/log/diaper' },
+  pump: { prop: 'pump', today: 'No pumping yet today', past: 'No pumping logged', hint: 'Track each session and where the milk went.', action: 'Log pumping', route: '/log/pump' },
+  health: { prop: 'medicine', today: 'No health entries today', past: 'No health entries', hint: 'Growth, medicine, temperature, symptoms and doctor visits show up here.', action: 'Add from +', route: '/quick-add' },
+  activity: { prop: 'activity', today: 'No activities yet today', past: 'No activities logged', hint: 'Tummy time, baths and play add up. Time them here.', action: 'Log an activity', route: '/log/activity' },
+  notes: { prop: 'milestone', today: 'No notes or milestones today', past: 'No notes or milestones', hint: 'Jot something down, or celebrate a first with Joey.', action: 'Log a milestone', route: '/log/milestone' },
+};
+
 /** S-TL-01 Timeline — Day View (list + 24h bars). */
 export default function Timeline() {
   const db = useSQLiteContext();
@@ -39,6 +55,7 @@ export default function Timeline() {
   const now = useNow(30_000);
   const today = startOfDay(now);
   const [day, setDay] = useState(today);
+  const router = useRouter();
   const [filter, setFilter] = useState('all');
   const [view, setView] = useState<'list' | 'bars'>('list');
   const [picking, setPicking] = useState(false);
@@ -142,14 +159,12 @@ export default function Timeline() {
       </Row>
 
       {shown.length === 0 ? (
-        <Card style={{ alignItems: 'center', gap: 6, paddingVertical: 28 }}>
-          <T size={17} weight="800">
-            Nothing logged
-          </T>
-          <T size={14} muted style={{ textAlign: 'center' }}>
-            {day === today && canLog(me) ? 'Use the + button to add your first entry today.' : 'Nothing was logged on this day.'}
-          </T>
-        </Card>
+        <EmptyState
+          prop={EMPTY[filter].prop}
+          title={day === today ? EMPTY[filter].today : EMPTY[filter].past}
+          text={day === today && canLog(me) ? EMPTY[filter].hint : 'Nothing was logged on this day.'}
+          action={day === today && canLog(me) && EMPTY[filter].route ? { label: EMPTY[filter].action!, onPress: () => router.push(EMPTY[filter].route!) } : undefined}
+        />
       ) : view === 'list' ? (
         <View style={{ gap: 8 }}>
           {shown.map((e) => {
@@ -219,9 +234,9 @@ function SumTile({ k, label, value }: { k: 'sleep' | 'breast' | 'diaper'; label:
       <T size={12} weight="800" color={t.ink}>
         {label}
       </T>
-      <T size={17} weight="800" numberOfLines={1}>
+      <RollingText size={17} weight="800" numberOfLines={1}>
         {value}
-      </T>
+      </RollingText>
     </View>
   );
 }

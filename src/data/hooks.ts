@@ -45,11 +45,22 @@ export function useLiveQuery<T>(query: (db: SQLiteDatabase) => Promise<T>, topic
 }
 
 /** Re-renders every `intervalMs` so live counters ("Awake for 1h 42m") stay current. */
+/**
+ * The current time, refreshed every `intervalMs`. Ticks are lined up with the clock (every whole
+ * second for 1000), so timers on screen change together and evenly instead of drifting and jumping.
+ */
 export function useNow(intervalMs = 1000): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), intervalMs);
-    return () => clearInterval(id);
+    let id: ReturnType<typeof setTimeout>;
+    const tick = () => {
+      const t = Date.now();
+      setNow(t);
+      // Schedule against the clock each time, so setTimeout lateness never adds up.
+      id = setTimeout(tick, intervalMs - (t % intervalMs) || intervalMs);
+    };
+    id = setTimeout(tick, intervalMs - (Date.now() % intervalMs));
+    return () => clearTimeout(id);
   }, [intervalMs]);
   return now;
 }

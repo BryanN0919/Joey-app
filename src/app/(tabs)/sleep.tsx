@@ -5,6 +5,8 @@ import { BabySwitcher } from '@/components/BabyPicker';
 import { Icon } from '@/components/Icon';
 import { useTabPad } from '@/components/TimerPill';
 import { useSaved } from '@/components/Toast';
+import { EmptyState } from '@/components/EmptyState';
+import { RollingText } from '@/components/RollingText';
 import { Button, Card, Row, Screen, T } from '@/components/ui';
 import { useOpenEntry } from '@/components/useOpenEntry';
 import { canLog } from '@/lib/permissions';
@@ -135,9 +137,9 @@ export default function SleepHome() {
           <T size={13} weight="800" color={k.ink}>
             {sleepTimer ? 'Asleep for' : 'Awake for'}
           </T>
-          <T size={26} weight="800">
+          <RollingText size={26} weight="800">
             {sleepTimer ? formatDuration(elapsed(sleepTimer.segments, now)) : lastWake ? formatDuration(now - lastWake) : '—'}
-          </T>
+          </RollingText>
         </View>
         {canLog(person) ? <Button label={sleepTimer ? 'Stop' : 'Start sleep'} icon={sleepTimer ? 'stop' : 'play'} big color={k.icon} textColor={dark ? '#0E0A08' : '#FFFFFF'} onPress={onSleep} /> : null}
       </Row>
@@ -147,9 +149,7 @@ export default function SleepHome() {
           Today's schedule
         </T>
         {todays.length === 0 && plan.length === 0 ? (
-          <T size={14} muted style={{ paddingVertical: 8 }}>
-            Naps you log today show up here, with the rest of the day estimated.
-          </T>
+          <EmptyState compact prop="sleep" title="No naps yet today" text="Naps you log today show up here, with the rest of the day estimated." />
         ) : null}
         {todays.map((e, i) => (
           <SchedRow key={e.id} label={`Nap ${i + 1}`} note={e.endTime ? formatDuration(e.endTime - e.startTime) : 'in progress'} time={`${fmt(e.startTime)} – ${e.endTime ? fmt(e.endTime) : 'now'}`} state="done" onPress={() => openEntry(e)} />
@@ -176,9 +176,7 @@ export default function SleepHome() {
             <Fact label="Night sleep" value={formatDuration(lastNight.endTime - lastNight.startTime)} />
           </View>
         ) : (
-          <T size={14} muted>
-            Log a night sleep (or start the timer at bedtime) to see a summary here.
-          </T>
+          <EmptyState compact prop={{ icon: 'clock', tile: k.tile, color: k.icon }} title="No night sleep yet" text="Start the timer at bedtime, or log last night, to see bedtime, wake-up and total sleep here." />
         )}
       </Card>
 
