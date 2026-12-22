@@ -107,7 +107,7 @@ export default function Home() {
           </T>
           {/* Vertically centered and fully inside the card. Waves on launch, sleeps with the baby, cheers for milestones. */}
           <View pointerEvents="none" style={{ position: 'absolute', right: 10, top: 6, bottom: 6, width: 104, justifyContent: 'center' }}>
-            <JoeyMascot source={brand.mascot} size={104} mood={joeyMood} onDone={() => setJoeyMoment(null)} />
+            <JoeyMascot source={brand.mascot} sleepingSource={brand.sleeping} size={104} mood={joeyMood} onDone={() => setJoeyMoment(null)} />
           </View>
         </View>
       ) : null}

@@ -3,9 +3,9 @@ import type { ImageSourcePropType } from 'react-native';
 import type { BabySex } from '@/data/types';
 import { brands, categories, dark, darkCategory, light, night, nightCategory, type BrandKey, type CategoryKey, type Palette } from './tokens';
 
-const MASCOT: Record<BrandKey, { full: ImageSourcePropType; face: ImageSourcePropType } | null> = {
-  girl: { full: require('../../assets/mascot-girl.png'), face: require('../../assets/mascot-girl-face.png') },
-  boy: { full: require('../../assets/mascot-boy.png'), face: require('../../assets/mascot-boy-face.png') },
+const MASCOT: Record<BrandKey, { full: ImageSourcePropType; sleep: ImageSourcePropType; face: ImageSourcePropType } | null> = {
+  girl: { full: require('../../assets/mascot-girl.png'), sleep: require('../../assets/mascot-girl-sleep.png'), face: require('../../assets/mascot-girl-face.png') },
+  boy: { full: require('../../assets/mascot-boy.png'), sleep: require('../../assets/mascot-boy-sleep.png'), face: require('../../assets/mascot-boy-face.png') },
   neutral: null,
 };
 
@@ -13,6 +13,8 @@ export type Brand = {
   key: BrandKey;
   /** Full-body kangaroo, or null for the neutral look. */
   mascot: ImageSourcePropType | null;
+  /** The same kangaroo with eyes closed, for the sleep animation. */
+  sleeping: ImageSourcePropType | null;
   /** Head-only crop for round avatars. */
   face: ImageSourcePropType | null;
   /** Soft background behind the mascot. */
@@ -36,7 +38,7 @@ export function brandKey(sex: BabySex | null | undefined): BrandKey {
 export function brandFor(sex: BabySex | null | undefined, look: 'light' | 'dark' | 'night' = 'light'): Brand {
   const key = brandKey(sex);
   const tint = look === 'night' ? nightCategory.tile : brands[key][look === 'dark' ? 'dark' : 'light'].tint;
-  return { key, mascot: MASCOT[key]?.full ?? null, face: MASCOT[key]?.face ?? null, tint };
+  return { key, mascot: MASCOT[key]?.full ?? null, sleeping: MASCOT[key]?.sleep ?? null, face: MASCOT[key]?.face ?? null, tint };
 }
 
 const Ctx = createContext<Theme>({ look: 'light', dark: false, c: light, cat: (k) => categories[k], brand: brandFor(null) });

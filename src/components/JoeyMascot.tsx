@@ -12,18 +12,36 @@ export type JoeyMood = 'idle' | 'wave' | 'sleep' | 'cheer';
  * Respects Reduce Motion: shows the still image (and the "z"s / stars without movement).
  * Uses the built-in Animated API with the native driver, so it runs in Expo Go.
  */
-export function JoeyMascot({ source, mood, size = 104, onDone }: { source: ImageSourcePropType; mood: JoeyMood; size?: number; onDone?: () => void }) {
+export function JoeyMascot({
+  source,
+  sleepingSource,
+  mood,
+  size = 104,
+  onDone,
+}: {
+  source: ImageSourcePropType;
+  /** Eyes-closed version; when given, the eyes slowly close in the sleep mood. */
+  sleepingSource?: ImageSourcePropType | null;
+  mood: JoeyMood;
+  size?: number;
+  onDone?: () => void;
+}) {
   const reduce = useReduceMotion();
   const rot = useState(() => new Animated.Value(0))[0]; // degrees
   const lift = useState(() => new Animated.Value(0))[0]; // px, negative = up
   const scale = useState(() => new Animated.Value(1))[0];
   const fx = useState(() => new Animated.Value(0))[0]; // 0..1 drives overlays (paw, stars, z's)
+  const eyesShut = useState(() => new Animated.Value(0))[0]; // 0 open … 1 closed (crossfade to the sleeping image)
 
   useEffect(() => {
     rot.stopAnimation();
     lift.stopAnimation();
     scale.stopAnimation();
     fx.stopAnimation();
+    eyesShut.stopAnimation();
+    // Eyes close slowly when Joey falls asleep and open quickly when the baby wakes.
+    const eyes = Animated.timing(eyesShut, { toValue: mood === 'sleep' ? 1 : 0, duration: reduce ? 0 : mood === 'sleep' ? 1200 : 250, easing: Easing.inOut(Easing.quad), useNativeDriver: true });
+    eyes.start();
     rot.setValue(0);
     lift.setValue(0);
     scale.setValue(1);
@@ -81,6 +99,9 @@ export function JoeyMascot({ source, mood, size = 104, onDone }: { source: Image
     <View style={{ width: size, height: h }} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Animated.View style={{ transformOrigin: 'bottom', transform: [{ translateY: lift }, { rotate: spin }, { scale }], opacity: mood === 'sleep' ? 0.9 : 1 }}>
         <Image source={source} resizeMode="contain" style={{ width: size, height: h }} />
+        {sleepingSource ? (
+          <Animated.Image source={sleepingSource} resizeMode="contain" style={{ position: 'absolute', left: 0, top: 0, width: size, height: h, opacity: eyesShut }} />
+        ) : null}
       </Animated.View>
 
       {mood === 'wave' ? <WavingPaw fx={fx} size={size} reduce={reduce} /> : null}
