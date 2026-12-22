@@ -82,6 +82,9 @@ function AppStack() {
           <Stack.Screen name="family/invite" />
           <Stack.Screen name="family/[id]" />
           <Stack.Screen name="baby/switch" options={sheet} />
+          <Stack.Screen name="sleep-plan/index" />
+          <Stack.Screen name="sleep-plan/quiz" options={sheet} />
+          <Stack.Screen name="sleep-plan/check-in" options={sheet} />
         </Stack.Protected>
         <Stack.Protected guard={stage === 'home' && !!me && canManage(me)} redirectTo={start}>
           <Stack.Screen name="baby/add" options={sheet} />

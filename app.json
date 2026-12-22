@@ -26,6 +26,7 @@
     "scheme": "joey",
     "plugins": [
       "expo-router",
+      "expo-notifications",
       "expo-sqlite",
       "expo-font",
       [

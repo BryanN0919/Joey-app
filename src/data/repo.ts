@@ -1,3 +1,5 @@
+import type { SampleEntry } from '../lib/sampleData';
+import type { SleepPlan } from '../lib/sleepPlan';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { randomUUID } from 'expo-crypto';
 import { notifyChange } from './events';
@@ -28,7 +30,8 @@ const ENTRY = `SELECT e.*, cb.display_name AS created_name, ub.display_name AS u
   LEFT JOIN caregivers cb ON cb.id = e.created_by LEFT JOIN caregivers ub ON ub.id = e.updated_by`;
 
 /** Keeps updated_at moving forward even if this phone's clock is behind the last editor's. */
-const BUMP = 'updated_at = MAX(?, updated_at + 1), version = version + 1, synced = 0';
+// Sample rows (synced = 3) stay local-only even after an edit.
+const BUMP = 'updated_at = MAX(?, updated_at + 1), version = version + 1, synced = CASE WHEN synced = 3 THEN 3 ELSE 0 END';
 
 function toEntry(r: EntryRow): AnyEntry {
   return {
@@ -51,7 +54,7 @@ function toEntry(r: EntryRow): AnyEntry {
 
 // ---------- settings ----------
 
-export const DEFAULT_SETTINGS: Settings = { units: 'oz', weight: 'lb', length: 'in', temperature: 'F', use24h: false, appearance: 'system', nightMode: false, sounds: true };
+export const DEFAULT_SETTINGS: Settings = { units: 'oz', weight: 'lb', length: 'in', temperature: 'F', use24h: false, appearance: 'system', nightMode: false, sounds: true, napReminders: false };
 
 export async function getSettings(db: SQLiteDatabase): Promise<Settings> {
   const rows = await db.getAllAsync<{ key: string; value: string }>('SELECT key, value FROM settings');
@@ -64,6 +67,33 @@ export async function getSettings(db: SQLiteDatabase): Promise<Settings> {
 
 export async function setSetting<K extends keyof Settings>(db: SQLiteDatabase, key: K, value: Settings[K]) {
   await db.runAsync('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', key, JSON.stringify(value));
+  notifyChange('settings');
+}
+
+// ---------- sleep plan ----------
+// Kept on this phone in the settings table, one per baby. (Sharing it with caregivers would need a
+// server table; for now each phone has its own.)
+
+const planKey = (babyId: string) => `sleepPlan:${babyId}`;
+
+export async function getSleepPlan(db: SQLiteDatabase, babyId: string): Promise<SleepPlan | null> {
+  const r = await db.getFirstAsync<{ value: string }>('SELECT value FROM settings WHERE key = ?', planKey(babyId));
+  if (!r) return null;
+  try {
+    const plan = JSON.parse(r.value) as SleepPlan;
+    return plan.version === 1 ? plan : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveSleepPlan(db: SQLiteDatabase, plan: SleepPlan) {
+  await db.runAsync('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', planKey(plan.babyId), JSON.stringify(plan));
+  notifyChange('settings');
+}
+
+export async function deleteSleepPlan(db: SQLiteDatabase, babyId: string) {
+  await db.runAsync('DELETE FROM settings WHERE key = ?', planKey(babyId));
   notifyChange('settings');
 }
 
@@ -311,14 +341,44 @@ export async function deleteEntry(db: SQLiteDatabase, id: string) {
 export async function restoreEntry(db: SQLiteDatabase, id: string) {
   const now = Date.now();
   await db.runAsync(
-    `INSERT INTO entries (id, family_id, baby_id, type, start_time, end_time, notes, data, created_by, updated_by, created_at, updated_at)
-     SELECT ?, family_id, baby_id, type, start_time, end_time, notes, data, created_by, updated_by, created_at, ?
+    `INSERT INTO entries (id, family_id, baby_id, type, start_time, end_time, notes, data, created_by, updated_by, created_at, updated_at, synced)
+     SELECT ?, family_id, baby_id, type, start_time, end_time, notes, data, created_by, updated_by, created_at, ?, CASE WHEN synced = 3 THEN 3 ELSE 0 END
      FROM entries WHERE id = ? AND deleted_at IS NOT NULL`,
     randomUUID(),
     now,
     id,
   );
   notifyChange('entries');
+}
+
+// ---------- sample data (development only) ----------
+// Sample entries use synced = 3: the sync engine uploads only synced = 0, so they never leave this
+// phone or reach other caregivers, and clearing them can delete for real.
+
+export async function addSampleEntries(db: SQLiteDatabase, babyId: string, entries: SampleEntry[], by: string): Promise<number> {
+  const now = Date.now();
+  await db.withTransactionAsync(async () => {
+    for (const e of entries) {
+      await db.runAsync(
+        `INSERT INTO entries (id, family_id, baby_id, type, start_time, end_time, notes, data, created_by, updated_by, created_at, updated_at, synced)
+         VALUES (?, COALESCE((SELECT family_id FROM babies WHERE id = ?), ''), ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, 3)`,
+        randomUUID(), babyId, babyId, e.type, e.startTime, e.endTime ?? null, JSON.stringify(e.data), by, by, now, now,
+      );
+    }
+  });
+  notifyChange('entries');
+  return entries.length;
+}
+
+export async function clearSampleEntries(db: SQLiteDatabase, babyId: string): Promise<number> {
+  const r = await db.runAsync('DELETE FROM entries WHERE baby_id = ? AND synced = 3', babyId);
+  notifyChange('entries');
+  return r.changes;
+}
+
+export async function countSampleEntries(db: SQLiteDatabase, babyId: string): Promise<number> {
+  const r = await db.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM entries WHERE baby_id = ? AND synced = 3', babyId);
+  return r?.n ?? 0;
 }
 
 export async function getEntry(db: SQLiteDatabase, id: string): Promise<AnyEntry | null> {
@@ -435,7 +495,7 @@ export async function clearTimer(db: SQLiteDatabase, babyId: string, type: Timer
 
 /** Clears this phone only. Units, clock and Night Mode belong to the phone, so they stay. */
 export async function deleteAllData(db: SQLiteDatabase) {
-  await db.execAsync('DELETE FROM entries; DELETE FROM active_timers; DELETE FROM babies; DELETE FROM caregivers; DELETE FROM families; DELETE FROM sync_state;' + `DELETE FROM settings WHERE key LIKE '${BABY_KEY}%';`);
+  await db.execAsync('DELETE FROM entries; DELETE FROM active_timers; DELETE FROM babies; DELETE FROM caregivers; DELETE FROM families; DELETE FROM sync_state;' + `DELETE FROM settings WHERE key LIKE '${BABY_KEY}%'; DELETE FROM settings WHERE key LIKE 'sleepPlan:%';`);
   notifyChange('entries');
   notifyChange('timers');
   notifyChange('babies');

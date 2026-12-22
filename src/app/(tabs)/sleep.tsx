@@ -1,3 +1,6 @@
+import { useMemo } from 'react';
+import { useRouter } from 'expo-router';
+import { useSleepPlan } from '@/components/PlanOption';
 import { Alert, Pressable, View } from 'react-native';
 import { useSQLiteContext } from 'expo-sqlite';
 import * as Haptics from 'expo-haptics';
@@ -14,13 +17,15 @@ import { useApp, useBaby, useMe } from '@/data/AppState';
 import { startSleep, stopSleep, undoStopSleep } from '@/data/actions';
 import { useLiveQuery, useNow } from '@/data/hooks';
 import { clearTimer, entriesBetween, lastEntryOfTypes } from '@/data/repo';
-import type { Entry } from '@/data/types';
-import { nextNapWindow, planRestOfDay, wakeWindowFor } from '@/lib/sleep';
+import type { AnyEntry, Entry } from '@/data/types';
+import { planRestOfDay } from '@/lib/sleep';
+import { learnRhythm, predictNap, LEARN_AFTER } from '@/lib/insights';
+import { isCheckInReady } from '@/lib/sleepPlan';
 import { DAY, formatAge, formatClock, formatDuration, startOfDay } from '@/lib/time';
 import { elapsed, isRunning } from '@/lib/timer';
 import { useTheme } from '@/theme/theme';
 
-/** S-SLEEP-01 Sleep Home (age-based version; personalized predictions are Premium, later). */
+/** S-SLEEP-01 Sleep Home. Nap windows start from the age range and learn from this baby's own naps. */
 export default function SleepHome() {
   const db = useSQLiteContext();
   const saved = useSaved();
@@ -34,6 +39,9 @@ export default function SleepHome() {
   const person = useMe();
   const me = person.id;
   const openEntry = useOpenEntry();
+  const router = useRouter();
+  const sleepPlan = useSleepPlan(baby.id);
+  const planNote = !sleepPlan ? 'Make a plan' : sleepPlan.finishedAt !== null ? 'Complete' : isCheckInReady(sleepPlan, now) ? 'Check-in ready' : `Week ${sleepPlan.week + 1} of ${sleepPlan.weeks.length}`;
   const sleepTimer = timer('sleep');
   const fmt = (t: number) => formatClock(t, settings.use24h);
 
@@ -44,9 +52,15 @@ export default function SleepHome() {
   const lastNight = sleeps.find((e) => e.data.kind === 'night' && e.endTime && e.endTime > day - DAY / 4);
 
   const lastWake = lastSleep?.endTime ?? null;
-  const band = wakeWindowFor(baby.birthDate, now);
-  const win = !sleepTimer && lastWake ? nextNapWindow(lastWake, baby.birthDate, now) : null;
-  const plan = !sleepTimer && lastWake ? planRestOfDay(lastWake, baby.birthDate, now) : [];
+  const history = useLiveQuery((d) => entriesBetween(d, baby.id, day - 14 * DAY, day + DAY), ['entries'], [baby.id, day]) ?? NO_ENTRIES;
+  const minute = Math.floor(now / 60_000);
+  const rhythm = useMemo(() => learnRhythm(history, baby.birthDate, minute * 60_000, lastWake ?? minute * 60_000), [history, baby.birthDate, minute, lastWake]);
+  const band = rhythm.band;
+  const learned = rhythm.personalized;
+  const win = !sleepTimer && lastWake ? predictNap(lastWake, rhythm) : null;
+  const plan = !sleepTimer && lastWake ? planRestOfDay(lastWake, baby.birthDate, now, 19.5, learned ? rhythm : undefined) : [];
+  const winMin = Math.round(rhythm.mid - rhythm.half);
+  const winMax = Math.round(rhythm.mid + rhythm.half);
 
   const onSleep = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
@@ -94,7 +108,7 @@ export default function SleepHome() {
               </T>
               <View style={{ backgroundColor: 'rgba(255,255,255,0.18)', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2 }}>
                 <T size={12} weight="800" color={heroFg}>
-                  Age-based
+                  {learned ? `Learned from ${baby.name}` : 'Age-based'}
                 </T>
               </View>
             </Row>
@@ -109,7 +123,9 @@ export default function SleepHome() {
               onPress={() =>
                 Alert.alert(
                   'Why this time?',
-                  `${baby.name} is ${formatAge(baby.birthDate, now)}. Babies this age are often awake about ${band.min}–${band.max} minutes between sleeps. ${baby.name} woke at ${fmt(lastWake!)}, so the window opens at ${fmt(win.start)}.\n\nPersonalized windows that learn from ${baby.name}'s own patterns come with Premium.\n\nGeneral information only, not medical advice.`,
+                  learned
+                    ? `Over the last two weeks ${baby.name} has usually been ready to sleep after ${winMin}–${winMax} minutes awake, with naps of about ${formatDuration(rhythm.napMin * 60_000)}. This is learned from ${rhythm.samples} logged naps, counting recent days and naps at this time of day most. ${baby.name} woke at ${fmt(lastWake!)}, so the window opens at ${fmt(win.start)}.\n\nThe typical range at ${formatAge(baby.birthDate, now)} is ${band.min}–${band.max} minutes.\n\nGeneral information only, not medical advice.`
+                    : `${baby.name} is ${formatAge(baby.birthDate, now)}. Babies this age are often awake about ${band.min}–${band.max} minutes between sleeps. ${baby.name} woke at ${fmt(lastWake!)}, so the window opens at ${fmt(win.start)}.\n\nJoey is learning ${baby.name}'s own rhythm: ${rhythm.samples} of ${LEARN_AFTER} naps logged so far. Windows get more personal with every nap.\n\nGeneral information only, not medical advice.`,
                 )
               }
               style={{ alignSelf: 'flex-start', minHeight: 44, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1.5, borderColor: dark ? c.line : 'rgba(255,255,255,0.6)', flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}
@@ -190,13 +206,26 @@ export default function SleepHome() {
       </Card>
 
       <Row gap={10}>
-        {['Age schedules', 'Sleep plan', 'White noise'].map((l) => (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Sleep plan. ${planNote}`}
+          onPress={() => router.push('/sleep-plan')}
+          style={({ pressed }) => ({ flex: 1, minHeight: 80, borderRadius: 20, backgroundColor: k.tile, padding: 12, justifyContent: 'space-between', opacity: pressed ? 0.85 : 1 })}
+        >
+          <T size={14} weight="800" color={k.ink}>
+            Sleep plan
+          </T>
+          <T size={11} weight="800" color={k.ink}>
+            {planNote}
+          </T>
+        </Pressable>
+        {['Age schedules', 'White noise'].map((l) => (
           <View key={l} style={{ flex: 1, minHeight: 80, borderRadius: 20, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, padding: 12, justifyContent: 'space-between', opacity: 0.6 }}>
             <T size={14} weight="800">
               {l}
             </T>
             <T size={11} muted>
-              {l === 'Sleep plan' ? 'Premium · soon' : 'Soon'}
+              Soon
             </T>
           </View>
         ))}
@@ -256,3 +285,6 @@ function Fact({ label, value }: { label: string; value: string }) {
     </View>
   );
 }
+
+/** Stable while the first query loads, so memoized insights don't recompute every tick. */
+const NO_ENTRIES: AnyEntry[] = [];

@@ -1,7 +1,8 @@
 // Pushes this phone's changes, then pulls everyone else's. Knows nothing about React or Supabase.
 //
 // The `synced` column: 0 = waiting to upload, 1 = same as the server, 2 = the server refused it
-// (kept on this phone, retried when Joey next starts or when it's edited).
+// (kept on this phone, retried when Joey next starts or when it's edited), 3 = development sample
+// data that never uploads.
 //
 // Each pulled row is applied by one SQL statement that re-checks `synced`, so an entry saved on
 // this phone at the same moment can't be overwritten. The cursor moves only after its rows are

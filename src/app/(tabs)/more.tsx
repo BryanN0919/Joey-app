@@ -1,4 +1,5 @@
 import { SexPicker } from '@/components/SexPicker';
+import { SampleDataCard } from '@/components/SampleDataCard';
 import { useEffect, useState } from 'react';
 import { Alert, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -11,6 +12,7 @@ import { useApp, useBaby, useBabyNames, useMe } from '@/data/AppState';
 import { useAuth } from '@/data/auth/AuthProvider';
 import { syncText, useSync } from '@/data/sync/SyncProvider';
 import { deleteAccount, deleteFamily } from '@/data/family';
+import { allowNapReminders } from '@/data/napReminder';
 import { removeBaby, renameMe, saveBaby, setSetting, soleFullFamilies } from '@/data/repo';
 import { pendingCounts } from '@/data/sync/engine';
 import { familyErrorText } from '@/lib/invites';
@@ -233,9 +235,23 @@ export default function More() {
         <View>
           <ToggleRow label="24-hour time" value={settings.use24h} onChange={(v) => setSetting(db, 'use24h', v)} color={c.primary} />
           <ToggleRow label="Night Mode" value={settings.nightMode} onChange={(v) => setSetting(db, 'nightMode', v)} color={c.primary} />
-          <ToggleRow label="Celebration sounds" value={settings.sounds} onChange={(v) => setSetting(db, 'sounds', v)} color={c.primary} last />
+          <ToggleRow label="Celebration sounds" value={settings.sounds} onChange={(v) => setSetting(db, 'sounds', v)} color={c.primary} />
+          <ToggleRow
+            label="Nap window reminders"
+            value={settings.napReminders}
+            onChange={async (v) => (v ? (await allowNapReminders()) && setSetting(db, 'napReminders', true) : setSetting(db, 'napReminders', false))}
+            color={c.primary}
+            last
+          />
         </View>
       </Card>
+
+      {__DEV__ ? (
+        <>
+          <SectionLabel>Developer</SectionLabel>
+          <SampleDataCard />
+        </>
+      ) : null}
 
       <SectionLabel>Your data</SectionLabel>
       <Card style={{ gap: 10 }}>

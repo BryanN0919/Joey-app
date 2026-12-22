@@ -202,6 +202,8 @@ export type Settings = {
   nightMode: boolean;
   /** Celebration sounds (milestone chime). Never played in Night Mode. */
   sounds: boolean;
+  /** "Nap window opens in 15 min" notifications on this phone. */
+  napReminders: boolean;
 };
 
 export type Units = Pick<Settings, 'units' | 'weight' | 'length' | 'temperature'>;

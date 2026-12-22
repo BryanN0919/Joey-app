@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
@@ -11,6 +11,8 @@ import { RollingText } from '@/components/RollingText';
 import { Icon, type IconName } from '@/components/Icon';
 import { useTabPad } from '@/components/TimerPill';
 import { useSaved } from '@/components/Toast';
+import { useSleepPlan } from '@/components/PlanOption';
+import { isCheckInReady } from '@/lib/sleepPlan';
 import { Button, Card, IconButton, Row, Screen, T } from '@/components/ui';
 import { useApp, useBaby, useMe } from '@/data/AppState';
 import { takeCelebration } from '@/data/celebrate';
@@ -21,7 +23,8 @@ import { syncText, useSync } from '@/data/sync/SyncProvider';
 import { clearTimer, entriesBetween, lastEntryOfTypes, setSetting } from '@/data/repo';
 import type { AnyEntry, Units } from '@/data/types';
 import { canLog } from '@/lib/permissions';
-import { nextNapWindow } from '@/lib/sleep';
+import { learnRhythm, napReminderAt, patternAlerts, predictNap, sleepRecap, LEARN_AFTER, REMIND_BEFORE_MIN, type PatternAlert } from '@/lib/insights';
+import { allowNapReminders, useNapReminder, useOpenFromNapReminder } from '@/data/napReminder';
 import { describeEntry, formatAmount, summarizeDay } from '@/lib/summary';
 import { DAY, formatAgo, formatClock, formatAge, formatDuration, formatShortDate, startOfDay } from '@/lib/time';
 import { elapsed, isRunning, runningSide } from '@/lib/timer';
@@ -51,6 +54,12 @@ export default function Home() {
   const lastBreast = useLiveQuery((d) => lastEntryOfTypes(d, baby.id, ['breast']), ['entries'], [baby.id]);
   const lastDiaper = useLiveQuery((d) => lastEntryOfTypes(d, baby.id, ['diaper']), ['entries'], [baby.id]);
 
+  // Two weeks of log, for the learned nap window, the daily recap and pattern alerts.
+  const history = useLiveQuery((d) => entriesBetween(d, baby.id, dayStart - 14 * DAY, dayStart + DAY), ['entries'], [baby.id, dayStart]) ?? NO_ENTRIES;
+
+  const sleepPlan = useSleepPlan(baby.id);
+  const checkInReady = !!sleepPlan && isCheckInReady(sleepPlan, now);
+
   const lastPump = useLiveQuery((d) => lastEntryOfTypes(d, baby.id, ['pump']), ['entries'], [baby.id]);
   const pumping = lastPump && now - lastPump.startTime < 7 * DAY; // only families who pump see the card
 
@@ -79,7 +88,37 @@ export default function Home() {
   };
 
   const nextSide = lastBreast?.type === 'breast' ? (lastBreast.data.lastSide === 'left' ? 'Right' : 'Left') : null;
-  const nap = !asleep && lastWake ? nextNapWindow(lastWake, baby.birthDate, now) : null;
+  // Insights only need to change once a minute, not on every timer tick.
+  const minute = Math.floor(now / 60_000);
+  const insights = useMemo(() => {
+    const t = minute * 60_000;
+    return {
+      rhythm: learnRhythm(history, baby.birthDate, t, lastWake ?? t),
+      recap: sleepRecap(history, t, baby.name, baby.sex),
+      alerts: patternAlerts(history, t, baby.name),
+    };
+  }, [history, baby.birthDate, baby.name, baby.sex, minute, lastWake]);
+  const nap = !asleep && lastWake ? predictNap(lastWake, insights.rhythm) : null;
+  const learned = insights.rhythm.personalized;
+
+  useNapReminder({
+    enabled: settings.napReminders && !settings.nightMode,
+    babyId: baby.id,
+    babyName: baby.name,
+    at: nap ? napReminderAt(nap, now) : null,
+    windowStart: nap?.start ?? null,
+    use24h: settings.use24h,
+  });
+  const openSleep = useCallback((path: '/sleep' | '/sleep-plan/check-in') => (path === '/sleep' ? router.navigate(path) : router.push(path)), [router]);
+  useOpenFromNapReminder(openSleep);
+  const toggleReminders = async () => {
+    Haptics.selectionAsync().catch(() => {});
+    if (settings.napReminders) return setSetting(db, 'napReminders', false);
+    if (await allowNapReminders()) {
+      await setSetting(db, 'napReminders', true);
+      saved(`Reminder set for ${REMIND_BEFORE_MIN} min before each nap window`);
+    }
+  };
   const firstDay = lastFeed === null && lastSleep === null && lastDiaper === null && !asleep;
 
   // Joey's mood: a one-off moment (wave on launch, cheer for a milestone) wins; otherwise sleep with the baby.
@@ -193,14 +232,26 @@ export default function Home() {
         <Pressable accessibilityRole="button" onPress={() => router.navigate('/sleep')}>
           <Card style={{ gap: 10 }}>
             <Row style={{ justifyContent: 'space-between' }}>
-              <T size={13} weight="800" color={s.ink}>
-                Next nap window
-              </T>
-              <View style={{ backgroundColor: c.successSoft, borderRadius: 10, paddingHorizontal: 9, paddingVertical: 3 }}>
-                <T size={12} weight="800" color={dark ? c.ink : '#1E5B26'}>
-                  Age-based estimate
+              <Row gap={8}>
+                <T size={13} weight="800" color={s.ink}>
+                  Next nap window
                 </T>
-              </View>
+                <View style={{ backgroundColor: learned ? s.tile : c.successSoft, borderRadius: 10, paddingHorizontal: 9, paddingVertical: 3 }}>
+                  <T size={12} weight="800" color={learned ? s.ink : dark ? c.ink : '#1E5B26'}>
+                    {learned ? `Learned from ${baby.name}` : 'Age-based estimate'}
+                  </T>
+                </View>
+              </Row>
+              <Pressable
+                accessibilityRole="switch"
+                accessibilityState={{ checked: settings.napReminders }}
+                accessibilityLabel={`Remind me ${REMIND_BEFORE_MIN} minutes before the nap window`}
+                hitSlop={10}
+                onPress={toggleReminders}
+                style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: settings.napReminders ? s.icon : 'transparent', borderWidth: settings.napReminders ? 0 : 1.5, borderColor: c.line }}
+              >
+                <Icon name={settings.napReminders ? 'bell' : 'bellOff'} size={18} color={settings.napReminders ? (dark ? '#0E0A08' : '#FFFFFF') : c.muted} strokeWidth={2.2} />
+              </Pressable>
             </Row>
             <Row style={{ justifyContent: 'space-between', alignItems: 'flex-end' }}>
               <T size={24} weight="800">
@@ -214,11 +265,38 @@ export default function Home() {
               <View style={{ width: `${Math.min(100, ((now - (lastWake ?? now)) / (nap.end - (lastWake ?? now))) * 100)}%`, height: '100%', backgroundColor: s.icon, borderRadius: 4 }} />
             </View>
             <T size={11} weight="600" muted>
-              General information only, not medical advice.
+              {learned
+                ? `Based on ${baby.name}'s last ${insights.rhythm.samples} naps${settings.napReminders ? ` · reminder ${REMIND_BEFORE_MIN} min before` : ''}. General information only.`
+                : `Learning ${baby.name}'s rhythm · ${insights.rhythm.samples} of ${LEARN_AFTER} naps. General information only.`}
             </T>
           </Card>
         </Pressable>
       ) : null}
+
+      {/* Sleep plan check-in */}
+      {checkInReady ? (
+        <Pressable accessibilityRole="button" onPress={() => router.push('/sleep-plan/check-in')}>
+          <Card tint={s.tile} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: s.icon, alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name="check" size={20} color={dark ? '#0E0A08' : '#FFFFFF'} strokeWidth={2.6} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <T size={16} weight="800" color={s.ink}>
+                Sleep plan: week {sleepPlan.week + 1} check-in
+              </T>
+              <T size={13} muted>
+                See how {baby.name}'s sleep changed and choose what's next.
+              </T>
+            </View>
+            <Icon name="chevronRight" size={20} color={s.ink} strokeWidth={2.4} />
+          </Card>
+        </Pressable>
+      ) : null}
+
+      {/* Pattern alerts */}
+      {insights.alerts.map((a) => (
+        <AlertCard key={a.id} alert={a} />
+      ))}
 
       {/* Today summary */}
       <Pressable accessibilityRole="button" accessibilityLabel="Today's totals. Open timeline" onPress={() => router.navigate('/timeline')}>
@@ -230,6 +308,21 @@ export default function Home() {
           <Stat value={String(summary.dirty)} label="Dirty" />
         </Card>
       </Pressable>
+
+      {/* Daily recap */}
+      {insights.recap ? (
+        <Card style={{ gap: 6 }}>
+          <Row gap={6}>
+            <Icon name="sleep" size={16} color={s.ink} strokeWidth={2.2} />
+            <T size={13} weight="800" color={s.ink}>
+              Last 24 hours
+            </T>
+          </Row>
+          <T size={16} weight="700" style={{ lineHeight: 22 }}>
+            {insights.recap.text}
+          </T>
+        </Card>
+      ) : null}
 
       <Pressable accessibilityRole="button" onPress={() => router.navigate('/timeline')}>
         <Card style={{ gap: 8 }}>
@@ -299,6 +392,34 @@ function SinceCard({ k, icon, label, value, detail, chip, onPress }: { k: Catego
   );
 }
 
+/** A gentle heads-up about a pattern, always with when to call the doctor. */
+function AlertCard({ alert }: { alert: PatternAlert }) {
+  const { c } = useTheme();
+  const ink = c.warnInk;
+  return (
+    <Card tint={c.warnSoft} style={{ gap: 8 }}>
+      <Row gap={8}>
+        <Icon name="trend" size={18} color={ink} strokeWidth={2.2} />
+        <T size={15} weight="800" color={ink} style={{ flex: 1 }}>
+          {alert.title}
+        </T>
+      </Row>
+      <T size={14} style={{ lineHeight: 20 }}>
+        {alert.text}
+      </T>
+      <View style={{ flexDirection: 'row', gap: 8, backgroundColor: c.surface, borderRadius: 12, padding: 10 }}>
+        <Icon name="doctor" size={16} color={ink} strokeWidth={2.2} />
+        <T size={13} weight="600" style={{ flex: 1, lineHeight: 18 }}>
+          {alert.doctor}
+        </T>
+      </View>
+      <T size={11} weight="600" muted>
+        Based on what's been logged. General information only, not medical advice.
+      </T>
+    </Card>
+  );
+}
+
 function Stat({ value, label }: { value: string; label: string }) {
   return (
     <View style={{ flex: 1, alignItems: 'center', gap: 2 }}>
@@ -349,3 +470,6 @@ function greeting(now: number) {
   const h = new Date(now).getHours();
   return h < 5 ? 'Sweet dreams' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
 }
+
+/** Stable while the first query loads, so memoized insights don't recompute every tick. */
+const NO_ENTRIES: AnyEntry[] = [];

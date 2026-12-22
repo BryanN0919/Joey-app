@@ -6,6 +6,8 @@ import { execSync } from 'node:child_process';
 import { open } from './sqlite';
 import { migrateDbIfNeeded } from '../src/data/db';
 import * as repo from '../src/data/repo';
+import { pendingCounts } from '../src/data/sync/engine';
+import { sampleHistory } from '../src/lib/sampleData';
 import { editEntry, finishTimer, logEntry, saveBreastTimer, setUpBaby, startSleep, stopSleep, undoFinishedTimer, undoStopSleep } from '../src/data/actions';
 
 const all = (db: any, sql: string) => db.raw.prepare(sql).all().map((r: object) => ({ ...r })) as any[];
@@ -200,4 +202,26 @@ test('local db: Undo after stopping a timer brings the timer back', async () => 
   const [again] = await repo.getTimers(db, babyId);
   assert.deepEqual([again.type, again.segments], ['pump', [{ start: 1000 }]]);
   assert.equal((await repo.getEntry(db, entryId))!.deletedAt !== null, true);
+});
+
+test('local db: sample data stays on this phone, survives edits, and clears without touching real entries', async () => {
+  const { db, me, babyId } = await fresh();
+  const real = await repo.addEntry(db, { babyId, type: 'diaper', startTime: Date.now() - 60_000, data: { kind: 'wet' } }, me.id);
+  const before = await pendingCounts(db);
+  const n = await repo.addSampleEntries(db, babyId, sampleHistory('2026-08-01', Date.now()), me.id);
+  assert.ok(n > 100);
+  assert.equal(await repo.countSampleEntries(db, babyId), n);
+  assert.deepEqual(await pendingCounts(db), before, 'nothing new waits to upload');
+
+  // Editing, deleting and undoing a sample entry keeps it local-only.
+  const [one] = all(db, 'SELECT id FROM entries WHERE synced = 3 LIMIT 1');
+  await repo.updateEntry(db, one.id, { startTime: 1000, data: { kind: 'dirty' } }, me.id);
+  await repo.deleteEntry(db, one.id);
+  await repo.restoreEntry(db, one.id);
+  assert.deepEqual(await pendingCounts(db), before);
+  assert.equal(all(db, 'SELECT COUNT(*) AS n FROM entries WHERE synced = 0 AND id != ' + `'${real}'`)[0].n, 0);
+
+  assert.equal(await repo.clearSampleEntries(db, babyId), n + 1);
+  assert.equal(await repo.countSampleEntries(db, babyId), 0);
+  assert.ok(await repo.getEntry(db, real), 'real entries stay');
 });

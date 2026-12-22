@@ -1,6 +1,6 @@
 // Age-based sleep guidance. General information only, not medical advice.
-// Wake windows are typical ranges by age; the personalized model (Premium) comes later.
-import { HOUR, MIN, ageInDays } from './time';
+// Wake windows are typical ranges by age; insights.ts learns the baby's own window from these.
+import { MIN, ageInDays } from './time';
 
 type Band = { maxDays: number; min: number; max: number; naps: string };
 
@@ -41,11 +41,19 @@ export type PlannedSleep = { label: string; start: number; end: number; kind: 'n
 
 /**
  * Rough plan for the rest of today: chain naps using the middle of the wake window,
- * stop at bedtime. Typical nap length is assumed to be 1h until personalization lands.
+ * stop at bedtime.
  */
-export function planRestOfDay(lastWake: number, birthISO: string, now: number, bedtimeHour = 19.5): PlannedSleep[] {
+export function planRestOfDay(
+  lastWake: number,
+  birthISO: string,
+  now: number,
+  bedtimeHour = 19.5,
+  /** Learned from the baby's own naps (minutes). Without it, the age range and a 1h nap. */
+  learned?: { mid: number; napMin: number },
+): PlannedSleep[] {
   const band = wakeWindowFor(birthISO, now);
-  const mid = ((band.min + band.max) / 2) * MIN;
+  const mid = (learned?.mid ?? (band.min + band.max) / 2) * MIN;
+  const napLen = (learned?.napMin ?? 60) * MIN;
   const bed = new Date(now);
   bed.setHours(Math.floor(bedtimeHour), Math.round((bedtimeHour % 1) * 60), 0, 0);
   const out: PlannedSleep[] = [];
@@ -53,8 +61,8 @@ export function planRestOfDay(lastWake: number, birthISO: string, now: number, b
   for (let i = 0; i < 6; i++) {
     const start = wake + mid;
     if (start + 45 * MIN > bed.getTime()) break;
-    out.push({ label: 'Nap', start, end: start + HOUR, kind: 'nap' });
-    wake = start + HOUR;
+    out.push({ label: 'Nap', start, end: start + napLen, kind: 'nap' });
+    wake = start + napLen;
   }
   out.push({ label: 'Bedtime', start: bed.getTime(), end: bed.getTime(), kind: 'bedtime' });
   return out;
