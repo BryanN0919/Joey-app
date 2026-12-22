@@ -1,7 +1,8 @@
 import { SexPicker } from '@/components/SexPicker';
 import { SampleDataCard } from '@/components/SampleDataCard';
+import { Icon } from '@/components/Icon';
 import { useEffect, useState } from 'react';
-import { Alert, TextInput, View } from 'react-native';
+import { Alert, Pressable, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import Constants from 'expo-constants';
@@ -146,8 +147,34 @@ export default function More() {
         )}
       </Card>
       <SexPicker value={baby.sex} disabled={!manage} onChange={(sex) => saveBaby(db, { id: baby.id, name: baby.name, birthDate: baby.birthDate, sex })} />
+      <BornAt weeks={baby.weeksAtBirth} disabled={!manage} onChange={(weeksAtBirth) => saveBaby(db, { id: baby.id, name: baby.name, birthDate: baby.birthDate, weeksAtBirth })} />
 
       {manage || babies.length > 1 ? <Button label={babies.length < 2 ? 'Add another baby' : manage ? 'Switch or add a baby' : 'Switch baby'} variant="outline" onPress={() => router.push(babies.length > 1 ? '/baby/switch' : '/baby/add')} /> : null}
+
+      <SectionLabel>Insights and keepsakes</SectionLabel>
+      <Card style={{ paddingVertical: 2 }}>
+        {(
+          [
+            ['chart', 'Insights', 'Trends, growth percentiles, milk stash', '/insights'],
+            ['bell', 'Reminders', 'Feeds, medicine, visits, quiet hours', '/reminders'],
+            ['file', 'Reports', 'PDF for the pediatrician, CSV export', '/report'],
+            ['camera', 'Memories', 'Milestones and photos', '/memories'],
+          ] as const
+        ).map(([icon, label, hint, href], i) => (
+          <Pressable key={href} accessibilityRole="button" accessibilityLabel={`${label}. ${hint}`} onPress={() => router.push(href)} style={{ minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: i ? 1 : 0, borderTopColor: c.line }}>
+            <Icon name={icon} size={20} color={c.primary} strokeWidth={2.2} />
+            <View style={{ flex: 1 }}>
+              <T size={15} weight="800">
+                {label}
+              </T>
+              <T size={12} muted>
+                {hint}
+              </T>
+            </View>
+            <Icon name="chevronRight" size={18} color={c.muted} strokeWidth={2.4} />
+          </Pressable>
+        ))}
+      </Card>
 
       <SectionLabel>Family</SectionLabel>
       <Button label="Caregivers and invites" variant="outline" onPress={() => router.push('/family')} />
@@ -269,3 +296,46 @@ export default function More() {
     </Screen>
   );
 }
+
+/** Weeks of pregnancy at birth. Under 37 weeks, growth charts use adjusted age until 2 years. */
+function BornAt({ weeks, disabled, onChange }: { weeks: number | null; disabled: boolean; onChange: (w: number | null) => void }) {
+  const { c } = useTheme();
+  const shown = weeks ?? 40;
+  const step = (d: number) => {
+    const next = Math.min(40, Math.max(22, shown + d));
+    onChange(next >= 37 ? null : next);
+  };
+  const btn = (label: string, d: number, off: boolean) => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={d < 0 ? 'Fewer weeks' : 'More weeks'}
+      disabled={disabled || off}
+      onPress={() => step(d)}
+      style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1.5, borderColor: c.line, alignItems: 'center', justifyContent: 'center', opacity: disabled || off ? 0.35 : 1 }}
+    >
+      <T size={20} weight="800">
+        {label}
+      </T>
+    </Pressable>
+  );
+  return (
+    <Card style={{ gap: 6 }}>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <View style={{ flex: 1 }}>
+          <T size={15}>Born at</T>
+          <T size={12} muted>
+            {weeks ? `${40 - weeks} weeks early: growth charts use adjusted age` : 'Full term (37 weeks or more)'}
+          </T>
+        </View>
+        <Row gap={10}>
+          {btn('−', weeks === null ? -4 : -1, shown <= 22)}
+          <T size={16} weight="800" style={{ minWidth: 64, textAlign: 'center' }}>
+            {weeks ? `${weeks} wk` : 'Full term'}
+          </T>
+          {btn('+', 1, weeks === null)}
+        </Row>
+      </Row>
+    </Card>
+  );
+}
+

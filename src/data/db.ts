@@ -1,7 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 export const DATABASE_NAME = 'joey.db';
-const DATABASE_VERSION = 3;
+const DATABASE_VERSION = 4;
 
 /**
  * Local-first schema. Every synced table carries created/updated/deleted timestamps and a
@@ -11,7 +11,7 @@ const DATABASE_VERSION = 3;
 export async function migrateDbIfNeeded(db: SQLiteDatabase) {
   const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
   const current = row?.user_version ?? 0;
-  if (current >= DATABASE_VERSION) return;
+  if (current >= DATABASE_VERSION) return ensureColumns(db);
 
   if (current < 1) {
     await db.execAsync(`
@@ -80,6 +80,28 @@ export async function migrateDbIfNeeded(db: SQLiteDatabase) {
     // Girl / boy look per baby. NULL = not set (neutral look).
     await db.execAsync(`ALTER TABLE babies ADD COLUMN sex TEXT; PRAGMA user_version = 3;`);
   }
+
+  if (current < 4) {
+    // Weeks of pregnancy at birth, for adjusted age on growth charts. NULL = full term / not set.
+    await addColumn(db, 'babies', 'weeks_at_birth', 'INTEGER');
+    await db.execAsync('PRAGMA user_version = 4;');
+  }
+  await ensureColumns(db);
+}
+
+/** Adds a column unless it's already there, so an upgrade that half-ran can simply run again. */
+async function addColumn(db: SQLiteDatabase, table: string, column: string, type: string) {
+  const cols = await db.getAllAsync<{ name: string }>(`PRAGMA table_info(${table})`);
+  if (!cols.some((c) => c.name === column)) await db.execAsync(`ALTER TABLE ${table} ADD COLUMN ${column} ${type};`);
+}
+
+/**
+ * Columns added after version 2, checked by name on every start. A phone whose version number got
+ * ahead of its columns (or an interrupted upgrade) repairs itself instead of failing every query.
+ */
+async function ensureColumns(db: SQLiteDatabase) {
+  await addColumn(db, 'babies', 'sex', 'TEXT');
+  await addColumn(db, 'babies', 'weeks_at_birth', 'INTEGER');
 }
 
 const NOW = `CAST(strftime('%s', 'now') AS INTEGER) * 1000`;

@@ -40,7 +40,7 @@ export default function LogPump() {
   const save = () =>
     mode === 'timer' && t
       ? form.finish(async () => {
-          const entryId = await finishTimer(form.db, t, form.me, { type: 'pump', data }, form.notes);
+          const entryId = await finishTimer(form.db, t, form.me, { type: 'pump', data: form.photos.length ? { ...data, photos: form.photos } : data }, form.notes);
           return () => undoFinishedTimer(form.db, entryId, t, form.me);
         }, text)
       : form.save(data, text, { endTime: minutes ? form.time + minutes * MIN : null });

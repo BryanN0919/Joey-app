@@ -27,6 +27,14 @@
     "plugins": [
       "expo-router",
       "expo-notifications",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Joey lets you add photos to entries and milestones.",
+          "cameraPermission": "Joey uses the camera to scan baby food labels and to take photos for entries and milestones.",
+          "microphonePermission": false
+        }
+      ],
       "expo-sqlite",
       "expo-font",
       [
@@ -59,7 +67,8 @@
           "microphonePermission": false,
           "recordAudioAndroid": false
         }
-      ]
+      ],
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": false

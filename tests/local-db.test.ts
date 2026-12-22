@@ -48,7 +48,7 @@ test('local db: upgrading step 1 data keeps every entry, setting and running tim
   assert.equal(me.name, 'Sam');
   assert.match(me.id, UUID);
   assert.match(me.familyId, UUID);
-  assert.deepEqual(await repo.getBaby(db), { id: 'b1', familyId: me.familyId, name: 'Mia', birthDate: '2026-08-01', sex: null });
+  assert.deepEqual(await repo.getBaby(db), { id: 'b1', familyId: me.familyId, name: 'Mia', birthDate: '2026-08-01', sex: null, weeksAtBirth: null });
   assert.equal((await repo.getSettings(db)).units, 'ml');
   const e1 = (await repo.getEntry(db, 'e1'))!;
   assert.deepEqual([e1.createdBy, e1.updatedBy, e1.createdById, e1.version, e1.updatedAt], ['Sam', 'Sam', me.id, 3, 5]);
@@ -224,4 +224,22 @@ test('local db: sample data stays on this phone, survives edits, and clears with
   assert.equal(await repo.clearSampleEntries(db, babyId), n + 1);
   assert.equal(await repo.countSampleEntries(db, babyId), 0);
   assert.ok(await repo.getEntry(db, real), 'real entries stay');
+});
+
+test('local db: a phone already on version 3 gets the version 4 column (weeks at birth)', async () => {
+  const { db, babyId } = await fresh();
+  // Put the phone back to how it was before version 4.
+  db.raw.exec('ALTER TABLE babies DROP COLUMN weeks_at_birth; PRAGMA user_version = 3;');
+  await migrateDbIfNeeded(db);
+  assert.equal(all(db, 'PRAGMA user_version')[0].user_version, 4);
+  await repo.saveBaby(db, { id: babyId, name: 'Mia', birthDate: '2026-08-01', weeksAtBirth: 33 });
+  assert.equal((await repo.getBaby(db))?.weeksAtBirth, 33);
+});
+
+test('local db: a version number ahead of its columns repairs itself on start', async () => {
+  const { db } = await fresh();
+  db.raw.exec('ALTER TABLE babies DROP COLUMN weeks_at_birth; PRAGMA user_version = 4;');
+  await migrateDbIfNeeded(db);
+  assert.ok(all(db, 'PRAGMA table_info(babies)').some((c) => c.name === 'weeks_at_birth'));
+  assert.ok(await repo.getBaby(db));
 });

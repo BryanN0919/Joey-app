@@ -3,7 +3,7 @@ import type { SleepPlan } from '../lib/sleepPlan';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { randomUUID } from 'expo-crypto';
 import { notifyChange } from './events';
-import type { ActiveTimer, AnyEntry, Baby, BabySex, Caregiver, Entry, EntryDataMap, EntryType, FamilyLink, Me, Segment, Settings, TimerType } from './types';
+import type { ActiveTimer, AnyEntry, Baby, BabySex, ReminderPrefs, Caregiver, Entry, EntryDataMap, EntryType, FamilyLink, Me, Segment, Settings, TimerType } from './types';
 
 // ---------- rows ----------
 
@@ -54,7 +54,16 @@ function toEntry(r: EntryRow): AnyEntry {
 
 // ---------- settings ----------
 
-export const DEFAULT_SETTINGS: Settings = { units: 'oz', weight: 'lb', length: 'in', temperature: 'F', use24h: false, appearance: 'system', nightMode: false, sounds: true, napReminders: false };
+export const DEFAULT_REMINDERS: ReminderPrefs = {
+  feed: { on: false, hours: 3 },
+  pump: { on: false, hours: 3 },
+  medicine: false,
+  visits: false,
+  quiet: { on: false, start: 22 * 60, end: 6 * 60 },
+  caregivers: { on: false, types: ['bottle', 'breast', 'sleep', 'diaper', 'medicine'] },
+};
+
+export const DEFAULT_SETTINGS: Settings = { units: 'oz', weight: 'lb', length: 'in', temperature: 'F', use24h: false, appearance: 'system', nightMode: false, sounds: true, napReminders: false, reminders: DEFAULT_REMINDERS };
 
 export async function getSettings(db: SQLiteDatabase): Promise<Settings> {
   const rows = await db.getAllAsync<{ key: string; value: string }>('SELECT key, value FROM settings');
@@ -198,7 +207,7 @@ export async function switchFamily(db: SQLiteDatabase, familyId: string): Promis
 /** Every baby in the family being shown, oldest record first. */
 export async function getBabies(db: SQLiteDatabase): Promise<Baby[]> {
   return db.getAllAsync<Baby>(
-    `SELECT b.id, b.family_id AS familyId, b.name, b.birth_date AS birthDate, b.sex FROM babies b
+    `SELECT b.id, b.family_id AS familyId, b.name, b.birth_date AS birthDate, b.sex, b.weeks_at_birth AS weeksAtBirth FROM babies b
      JOIN sync_state s ON s.family_id = b.family_id AND s.active = 1
      WHERE b.deleted_at IS NULL ORDER BY b.created_at, b.id`,
   );
@@ -235,16 +244,21 @@ export async function removeBaby(db: SQLiteDatabase, id: string): Promise<boolea
   return true;
 }
 
-/** `sex` left out keeps what the baby already has; null clears it. */
-export async function saveBaby(db: SQLiteDatabase, baby: { id?: string; name: string; birthDate: string; sex?: BabySex | null }): Promise<string> {
+/** `sex` or `weeksAtBirth` left out keeps what the baby already has; null clears it. */
+export async function saveBaby(
+  db: SQLiteDatabase,
+  baby: { id?: string; name: string; birthDate: string; sex?: BabySex | null; weeksAtBirth?: number | null },
+): Promise<string> {
   const now = Date.now();
   if (baby.id) {
     const keepSex = baby.sex === undefined;
+    const keepWeeks = baby.weeksAtBirth === undefined;
     await db.runAsync(
-      `UPDATE babies SET name = ?, birth_date = ?, sex = ${keepSex ? 'sex' : '?'}, ${BUMP} WHERE id = ? AND deleted_at IS NULL`,
+      `UPDATE babies SET name = ?, birth_date = ?, sex = ${keepSex ? 'sex' : '?'}, weeks_at_birth = ${keepWeeks ? 'weeks_at_birth' : '?'}, ${BUMP} WHERE id = ? AND deleted_at IS NULL`,
       baby.name,
       baby.birthDate,
       ...(keepSex ? [] : [baby.sex ?? null]),
+      ...(keepWeeks ? [] : [baby.weeksAtBirth ?? null]),
       now,
       baby.id,
     );
@@ -255,12 +269,13 @@ export async function saveBaby(db: SQLiteDatabase, baby: { id?: string; name: st
   if (!me) throw new Error('saveBaby needs a family; call ensureFamily first');
   const id = randomUUID();
   await db.runAsync(
-    'INSERT INTO babies (id, family_id, name, birth_date, sex, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO babies (id, family_id, name, birth_date, sex, weeks_at_birth, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
     id,
     me.familyId,
     baby.name,
     baby.birthDate,
     baby.sex ?? null,
+    baby.weeksAtBirth ?? null,
     now,
     now,
   );
@@ -349,6 +364,37 @@ export async function restoreEntry(db: SQLiteDatabase, id: string) {
     id,
   );
   notifyChange('entries');
+}
+
+// ---------- caregiver alerts ----------
+// Rows pulled from the server get new rowids, so "rowid above the last one seen" finds entries that
+// just arrived on this phone, even ones another caregiver logged offline hours ago.
+
+export async function maxEntryRowid(db: SQLiteDatabase): Promise<number> {
+  const r = await db.getFirstAsync<{ n: number | null }>('SELECT MAX(rowid) AS n FROM entries');
+  return r?.n ?? 0;
+}
+
+export async function arrivedFromOthers(db: SQLiteDatabase, afterRowid: number, myCaregiverId: string): Promise<{ rowid: number; entries: AnyEntry[] }> {
+  const rows = await db.getAllAsync<EntryRow & { rid: number }>(
+    `${ENTRY.replace('SELECT ', 'SELECT e.rowid AS rid, ')}
+     WHERE e.rowid > ? AND e.created_by != ? AND e.deleted_at IS NULL AND e.synced = 1
+     ORDER BY e.rowid`,
+    afterRowid,
+    myCaregiverId,
+  );
+  const top = rows.length ? Math.max(...rows.map((r) => r.rid)) : afterRowid;
+  return { rowid: top, entries: rows.map(toEntry) };
+}
+
+/** Entries with photos, and every milestone, newest first: the memories timeline. */
+export async function memories(db: SQLiteDatabase, babyId: string): Promise<AnyEntry[]> {
+  const rows = await db.getAllAsync<EntryRow>(
+    `${ENTRY} WHERE e.baby_id = ? AND e.deleted_at IS NULL AND (e.type = 'milestone' OR e.data LIKE '%"photos":["%')
+     ORDER BY e.start_time DESC`,
+    babyId,
+  );
+  return rows.map(toEntry);
 }
 
 // ---------- sample data (development only) ----------

@@ -83,6 +83,11 @@ function AppStack() {
           <Stack.Screen name="family/[id]" />
           <Stack.Screen name="baby/switch" options={sheet} />
           <Stack.Screen name="sleep-plan/index" />
+          <Stack.Screen name="insights" />
+          <Stack.Screen name="reminders" />
+          <Stack.Screen name="report" />
+          <Stack.Screen name="memories" />
+          <Stack.Screen name="milestone-card" options={sheet} />
           <Stack.Screen name="sleep-plan/quiz" options={sheet} />
           <Stack.Screen name="sleep-plan/check-in" options={sheet} />
         </Stack.Protected>

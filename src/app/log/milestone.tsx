@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Card, ChipGroup, Chip } from '@/components/ui';
+import { Button, Card, ChipGroup, Chip } from '@/components/ui';
+import { useRouter } from 'expo-router';
 import { View } from 'react-native';
 import { Field, LogSheet, useLogForm } from '@/components/log';
 import { TextField } from '@/components/TextField';
@@ -15,6 +16,7 @@ import { useTheme } from '@/theme/theme';
 /** S-LOG-MILESTONE */
 export default function LogMilestone() {
   const k = useTheme().cat('milestone');
+  const router = useRouter();
   const now = useNow(30_000);
   const [category, setCategory] = useState<MilestoneCategory>('motor');
   const [name, setName] = useState('');
@@ -57,6 +59,7 @@ export default function LogMilestone() {
       <Card style={{ paddingVertical: 2 }}>
         <TimeField label="Date" mode="date" value={form.time} onChange={form.setTime} maximum={now + 60_000} last />
       </Card>
+      {form.id ? <Button label="Share as a card" icon="share" variant="outline" color={k.ink} onPress={() => router.push({ pathname: '/milestone-card', params: { id: form.id! } })} /> : null}
     </LogSheet>
   );
 }

@@ -84,7 +84,10 @@ export default function Timeline() {
         <T size={24} weight="800">
           Timeline
         </T>
-        <IconButton icon="calendar" label="Pick a date" onPress={() => setPicking((p) => !p)} />
+        <Row gap={8}>
+          <IconButton icon="chart" label="Insights and charts" onPress={() => router.push('/insights')} />
+          <IconButton icon="calendar" label="Pick a date" onPress={() => setPicking((p) => !p)} />
+        </Row>
       </Row>
       <BabySwitcher />
 

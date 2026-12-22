@@ -5,11 +5,13 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useApp, useBaby, useMe } from '@/data/AppState';
 import { editEntry, logEntry, type Undo } from '@/data/actions';
 import { deleteEntry, getEntry } from '@/data/repo';
+import { deletePhotos } from '@/data/photos';
 import type { Entry, EntryDataMap, EntryType } from '@/data/types';
 import { formatClock } from '@/lib/time';
 import { useTheme } from '@/theme/theme';
 import { SheetBaby } from './BabyPicker';
 import { Icon } from './Icon';
+import { PhotoField } from './PhotoField';
 import { useSaved } from './Toast';
 import { Button, Chip, LoggedBy, NotesField, SectionLabel, Sheet, T } from './ui';
 
@@ -24,6 +26,9 @@ export function useLogForm<T extends EntryType>(type: T, load: (e: Entry<T>) => 
   const { settings } = useApp();
   const [time, setTime] = useState(() => Date.now());
   const [notes, setNotes] = useState('');
+  /** Photos on any entry type, kept in its data as `photos`. */
+  const [photos, setPhotos] = useState<string[]>([]);
+  const savedPhotos = useRef<string[]>([]);
   const [entry, setEntry] = useState<Entry<T> | null>(null);
   const busy = useRef(false);
   const loadRef = useRef(load);
@@ -35,6 +40,9 @@ export function useLogForm<T extends EntryType>(type: T, load: (e: Entry<T>) => 
       const mine = e as unknown as Entry<T>;
       setTime(mine.startTime);
       setNotes(mine.notes ?? '');
+      const kept = (mine.data as { photos?: string[] }).photos ?? [];
+      setPhotos(kept);
+      savedPhotos.current = kept;
       loadRef.current(mine);
       setEntry(mine);
     });
@@ -62,8 +70,13 @@ export function useLogForm<T extends EntryType>(type: T, load: (e: Entry<T>) => 
   };
 
   const save = (data: EntryDataMap[T], text: string, opts: { startTime?: number; endTime?: number | null; action?: { actionLabel: string; onAction: () => void } } = {}) => {
-    const row = { startTime: opts.startTime ?? time, endTime: opts.endTime ?? null, notes, data };
-    return finish(() => (id ? editEntry(db, id, row, me) : logEntry(db, { babyId: baby.id, type, ...row }, me)), text, opts.action);
+    const withPhotos = (photos.length ? { ...data, photos } : data) as EntryDataMap[T];
+    const row = { startTime: opts.startTime ?? time, endTime: opts.endTime ?? null, notes, data: withPhotos };
+    const removed = savedPhotos.current.filter((p) => !photos.includes(p));
+    return finish(() => (id ? editEntry(db, id, row, me) : logEntry(db, { babyId: baby.id, type, ...row }, me)), text, opts.action).then((ok) => {
+      if (ok && removed.length) deletePhotos(removed); // only once the change is saved
+      return ok;
+    });
   };
 
   const remove = () =>
@@ -81,10 +94,12 @@ export function useLogForm<T extends EntryType>(type: T, load: (e: Entry<T>) => 
 
   /** False while the entry being edited is still loading, so defaults can't be saved over it. */
   const ready = !id || !!entry;
-  return { id, manual: !!manual, db, baby, me, myName, settings, time, setTime, notes, setNotes, entry, ready, finish, save, remove };
+  return { id, manual: !!manual, db, baby, me, myName, settings, time, setTime, notes, setNotes, photos, setPhotos, entry, ready, finish, save, remove };
 }
 
 type LogForm = Pick<ReturnType<typeof useLogForm>, 'id' | 'myName' | 'settings' | 'notes' | 'setNotes' | 'ready' | 'remove'> & {
+  photos?: string[];
+  setPhotos?: (p: string[]) => void;
   entry: { createdBy: string; updatedBy: string; updatedAt: number } | null;
 };
 
@@ -116,6 +131,7 @@ export function LogSheet({
     <Sheet title={form.id ? `Edit ${title.toLowerCase()}` : title} icon={type} color={k.ink} tile={k.tile} onSave={onSave} saveDisabled={disabled}>
       <SheetBaby />
       {children}
+      {form.photos && form.setPhotos ? <PhotoField value={form.photos} onChange={form.setPhotos} color={k.ink} /> : null}
       {notes ? <NotesField value={form.notes} onChange={form.setNotes} /> : null}
       {onSave ? <Button label={saveLabel} big color={k.icon} textColor={dark ? '#0E0A08' : '#FFFFFF'} disabled={disabled} onPress={onSave} /> : null}
       <LoggedBy

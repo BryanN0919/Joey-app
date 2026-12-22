@@ -37,7 +37,7 @@ export default function LogActivity() {
   const save = () =>
     timed && t
       ? form.finish(async () => {
-          const entryId = await finishTimer(form.db, t, form.me, { type: 'activity', data: timed }, form.notes);
+          const entryId = await finishTimer(form.db, t, form.me, { type: 'activity', data: form.photos.length ? { ...timed, photos: form.photos } : timed }, form.notes);
           return () => undoFinishedTimer(form.db, entryId, t, form.me);
         }, `${activityLabel(timed)} saved`)
       : form.save(picked, `${activityLabel(picked)} ${form.id ? 'updated' : 'logged'}`, { endTime: minutes ? form.time + minutes * MIN : null });

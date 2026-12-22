@@ -4,6 +4,7 @@ import { Tabs } from 'expo-router/js-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/components/Icon';
 import { TimerPills } from '@/components/TimerPill';
+import { ReminderScheduler } from '@/components/ReminderScheduler';
 import { useMe } from '@/data/AppState';
 import { canLog } from '@/lib/permissions';
 import { useTheme } from '@/theme/theme';
@@ -35,6 +36,7 @@ export default function TabsLayout() {
         <Tabs.Screen name="more" options={{ title: 'More', tabBarIcon: ({ color }) => <Icon name="grid" color={color} /> }} />
       </Tabs>
       <TimerPills bottom={barHeight + 10} />
+      <ReminderScheduler />
     </View>
   );
 }

@@ -2,7 +2,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { suggestSleepKind } from '@/lib/sleep';
 import { elapsed, firstStart, isRunning, lastEnd, lastUsedSide } from '@/lib/timer';
 import { addEntry, clearTimer, deleteEntry, ensureFamily, getBaby, getEntry, getMe, saveBaby, saveTimer, selectBaby, updateEntry, type NewEntry } from './repo';
-import type { ActiveTimer, ActivityData, BabySex, BreastData, EntryType, PumpData, SleepData } from './types';
+import type { ActiveTimer, BabySex, BreastData, EntryDataMap, EntryType, SleepData } from './types';
 
 /** First-run setup. Saving again updates the same baby instead of adding a second one. */
 export async function setUpBaby(db: SQLiteDatabase, myName: string, accountId: string | null, baby: { name: string; birthDate: string; sex?: BabySex | null }) {
@@ -100,7 +100,7 @@ export async function finishTimer(
   db: SQLiteDatabase,
   timer: ActiveTimer,
   by: string,
-  what: { type: 'pump'; data: PumpData } | { type: 'activity'; data: ActivityData },
+  what: { type: 'pump'; data: EntryDataMap['pump'] } | { type: 'activity'; data: EntryDataMap['activity'] },
   notes?: string,
 ): Promise<string> {
   const now = Date.now();

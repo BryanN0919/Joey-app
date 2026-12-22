@@ -105,20 +105,20 @@ export type MilestoneCategory = 'motor' | 'social' | 'language' | 'cognitive';
 export type MilestoneData = { name: string; category: MilestoneCategory };
 
 export type EntryDataMap = {
-  sleep: SleepData;
-  breast: BreastData;
-  bottle: BottleData;
-  solids: SolidsData;
-  pump: PumpData;
-  diaper: DiaperData;
-  growth: GrowthData;
-  medicine: MedicineData;
-  temperature: TemperatureData;
-  symptom: SymptomData;
-  doctor: DoctorData;
-  activity: ActivityData;
-  note: NoteData;
-  milestone: MilestoneData;
+  sleep: SleepData & PhotoData;
+  breast: BreastData & PhotoData;
+  bottle: BottleData & PhotoData;
+  solids: SolidsData & PhotoData;
+  pump: PumpData & PhotoData;
+  diaper: DiaperData & PhotoData;
+  growth: GrowthData & PhotoData;
+  medicine: MedicineData & PhotoData;
+  temperature: TemperatureData & PhotoData;
+  symptom: SymptomData & PhotoData;
+  doctor: DoctorData & PhotoData;
+  activity: ActivityData & PhotoData;
+  note: NoteData & PhotoData;
+  milestone: MilestoneData & PhotoData;
 };
 
 export type Entry<T extends EntryType = EntryType> = {
@@ -164,6 +164,8 @@ export type Baby = {
   name: string;
   birthDate: string; // YYYY-MM-DD
   sex: BabySex | null;
+  /** Weeks of pregnancy at birth (22–42), for adjusted age. null = full term or not set. */
+  weeksAtBirth: number | null;
 };
 
 export type Permission = 'full' | 'log' | 'view';
@@ -204,6 +206,22 @@ export type Settings = {
   sounds: boolean;
   /** "Nap window opens in 15 min" notifications on this phone. */
   napReminders: boolean;
+  /** Feed, pump, medicine and visit reminders, quiet hours and caregiver alerts on this phone. */
+  reminders: ReminderPrefs;
 };
+
+export type ReminderPrefs = {
+  feed: { on: boolean; hours: number };
+  pump: { on: boolean; hours: number };
+  medicine: boolean;
+  visits: boolean;
+  /** Quiet hours, minutes after midnight. Reminders move to the end; caregiver alerts wait silently. */
+  quiet: { on: boolean; start: number; end: number };
+  /** "Alex logged a bottle": which kinds of entry from other caregivers to hear about. */
+  caregivers: { on: boolean; types: EntryType[] };
+};
+
+/** Photos saved on an entry (any type): file names in this phone's photo folder. */
+export type PhotoData = { photos?: string[] };
 
 export type Units = Pick<Settings, 'units' | 'weight' | 'length' | 'temperature'>;

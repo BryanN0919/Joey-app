@@ -1,5 +1,7 @@
 -- Girl / boy look per baby (null = not set, the neutral look).
 alter table public.babies add column sex text check (sex in ('girl', 'boy'));
+-- Weeks of pregnancy at birth, for adjusted age on growth charts (null = full term / not set).
+alter table public.babies add column weeks_at_birth int check (weeks_at_birth between 22 and 42);
 
 -- Same as in 20261202000000_family_sync.sql, plus the sex column for babies.
 -- create or replace keeps the function's existing grants.
@@ -38,11 +40,12 @@ begin
       avatar_color = r ->> 'avatar_color', updated_at = upd, version = ver where id = rid;
 
   elsif p_table = 'babies' then
-    insert into public.babies (id, family_id, name, birth_date, sex, created_at, updated_at, deleted_at, version)
-    values (rid, me.family_id, r ->> 'name', (r ->> 'birth_date')::date, r ->> 'sex', (r ->> 'created_at')::bigint, upd, del, ver)
+    insert into public.babies (id, family_id, name, birth_date, sex, weeks_at_birth, created_at, updated_at, deleted_at, version)
+    values (rid, me.family_id, r ->> 'name', (r ->> 'birth_date')::date, r ->> 'sex', (r ->> 'weeks_at_birth')::int, (r ->> 'created_at')::bigint, upd, del, ver)
     on conflict (id) do update set name = excluded.name, birth_date = excluded.birth_date,
       -- Phones from before this column don't send it: keep what's there.
       sex = case when r ? 'sex' then excluded.sex else public.babies.sex end,
+      weeks_at_birth = case when r ? 'weeks_at_birth' then excluded.weeks_at_birth else public.babies.weeks_at_birth end,
       updated_at = excluded.updated_at, deleted_at = excluded.deleted_at, version = excluded.version;
 
   elsif p_table = 'entries' then

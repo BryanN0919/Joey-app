@@ -19,7 +19,7 @@ export async function allowNapReminders(): Promise<boolean> {
   if (current.granted) return true;
   const asked = current.canAskAgain ? await Notifications.requestPermissionsAsync({ ios: { allowAlert: true, allowSound: true } }) : current;
   if (asked.granted) return true;
-  Alert.alert('Notifications are off', 'To get nap reminders, allow notifications for Joey in Settings.', [
+  Alert.alert('Notifications are off', 'To get reminders, allow notifications for Joey in Settings.', [
     { text: 'Not now', style: 'cancel' },
     { text: 'Open Settings', onPress: () => Linking.openSettings() },
   ]);
