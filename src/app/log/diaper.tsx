@@ -7,6 +7,7 @@ import { SheetBaby } from '@/components/BabyPicker';
 import { Icon } from '@/components/Icon';
 import { TimeField } from '@/components/TimeField';
 import { useSaved } from '@/components/Toast';
+import { PhotoField, useEntryPhotos } from '@/components/PhotoField';
 import { Button, Card, ChipGroup, LoggedBy, NotesField, Row, SectionLabel, Sheet, T, ToggleRow } from '@/components/ui';
 import { useApp, useBaby, useMe } from '@/data/AppState';
 import { editEntry, logEntry } from '@/data/actions';
@@ -45,6 +46,8 @@ export default function LogDiaper() {
   const db = useSQLiteContext();
   const router = useRouter();
   const saved = useSaved();
+  const pics = useEntryPhotos();
+  const loadPhotos = pics.load;
   const baby = useBaby();
   const { settings } = useApp();
   const { c, cat, dark } = useTheme();
@@ -76,9 +79,10 @@ export default function LogDiaper() {
       setBlowout(!!e.data.blowout);
       setTime(e.startTime);
       setNotes(e.notes ?? '');
+      loadPhotos(e.data);
       setMeta({ createdBy: e.createdBy, updatedBy: e.updatedBy, updatedAt: e.updatedAt });
     });
-  }, [db, id]);
+  }, [db, id, loadPhotos]);
 
   const dirty = kind === 'dirty' || kind === 'both';
   const warn = dirty && (color === 'black' || color === 'red' || color === 'white');
@@ -92,8 +96,9 @@ export default function LogDiaper() {
       blowout: blowout || undefined,
     };
     const undo = id
-      ? await editEntry(db, id, { startTime: time, endTime: null, notes, data }, me)
-      : await logEntry(db, { babyId: baby.id, type: 'diaper', startTime: time, notes, data }, me);
+      ? await editEntry(db, id, { startTime: time, endTime: null, notes, data: pics.add(data) }, me)
+      : await logEntry(db, { babyId: baby.id, type: 'diaper', startTime: time, notes, data: pics.add(data) }, me);
+    pics.saved();
     saved(id ? 'Diaper updated' : 'Diaper logged', undo);
     router.back();
   };
@@ -173,6 +178,7 @@ export default function LogDiaper() {
         <TimeField label="Time" value={time} onChange={setTime} maximum={now + 60_000} last />
       </Card>
 
+      <PhotoField value={pics.photos} onChange={pics.setPhotos} color={k.ink} />
       <NotesField value={notes} onChange={setNotes} />
       <LoggedBy
         name={meta?.createdBy ?? myName}

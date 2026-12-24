@@ -89,7 +89,7 @@ export default function Memories() {
       ))}
       {items?.length ? (
         <T size={11} muted style={{ textAlign: 'center' }}>
-          Photos are saved on the phone that took them.
+          Photos are shared privately with your family's caregivers.
         </T>
       ) : null}
     </Screen>

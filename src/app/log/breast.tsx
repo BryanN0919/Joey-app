@@ -6,6 +6,7 @@ import * as Haptics from 'expo-haptics';
 import { SheetBaby } from '@/components/BabyPicker';
 import { TimeField } from '@/components/TimeField';
 import { useSaved } from '@/components/Toast';
+import { PhotoField, useEntryPhotos } from '@/components/PhotoField';
 import { Button, Card, ChipGroup, LoggedBy, NotesField, Row, Segmented, SectionLabel, Sheet, Stepper, T } from '@/components/ui';
 import { useApp, useBaby, useMe } from '@/data/AppState';
 import { editEntry, logEntry, saveBreastTimer, undoFinishedTimer } from '@/data/actions';
@@ -28,6 +29,8 @@ export default function LogBreast() {
   const db = useSQLiteContext();
   const router = useRouter();
   const saved = useSaved();
+  const pics = useEntryPhotos();
+  const loadPhotos = pics.load;
   const baby = useBaby();
   const { settings, timer } = useApp();
   const { c, cat, dark } = useTheme();
@@ -59,9 +62,10 @@ export default function LogBreast() {
       setLastSide(e.data.lastSide);
       setLatch(e.data.latch);
       setNotes(e.notes ?? '');
+      loadPhotos(e.data);
       setMeta({ createdBy: e.createdBy, updatedBy: e.updatedBy, updatedAt: e.updatedAt });
     });
-  }, [db, id]);
+  }, [db, id, loadPhotos]);
 
   const segs = t?.segments ?? [];
   const active = runningSide(segs);
@@ -75,7 +79,8 @@ export default function LogBreast() {
 
   const finish = async () => {
     if (!t) return;
-    const entryId = await saveBreastTimer(db, t, me, { latch }, notes);
+    const entryId = await saveBreastTimer(db, t, me, pics.add({ latch }), notes);
+    pics.saved();
     saved('Feed saved', () => undoFinishedTimer(db, entryId, t, me));
     router.back();
   };
@@ -83,8 +88,9 @@ export default function LogBreast() {
   const saveManual = async () => {
     const data: BreastData = { leftSeconds: leftMin * 60, rightSeconds: rightMin * 60, lastSide, latch };
     const end = start + (leftMin + rightMin) * MIN;
-    const row = { startTime: start, endTime: end, notes, data };
+    const row = { startTime: start, endTime: end, notes, data: pics.add(data) };
     const undo = id ? await editEntry(db, id, row, me) : await logEntry(db, { babyId: baby.id, type: 'breast', ...row }, me);
+    pics.saved();
     saved(id ? 'Feed updated' : 'Feed saved', undo);
     router.back();
   };
@@ -209,6 +215,7 @@ export default function LogBreast() {
         <SectionLabel>Latch (optional)</SectionLabel>
         <ChipGroup options={LATCH} value={latch} onChange={setLatch} color={k.icon} />
       </View>
+      <PhotoField value={pics.photos} onChange={pics.setPhotos} color={k.ink} />
       <NotesField value={notes} onChange={setNotes} />
       <LoggedBy
         name={meta?.createdBy ?? myName}

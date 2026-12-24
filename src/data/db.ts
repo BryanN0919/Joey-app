@@ -1,7 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 export const DATABASE_NAME = 'joey.db';
-const DATABASE_VERSION = 4;
+const DATABASE_VERSION = 5;
 
 /**
  * Local-first schema. Every synced table carries created/updated/deleted timestamps and a
@@ -86,6 +86,11 @@ export async function migrateDbIfNeeded(db: SQLiteDatabase) {
     await addColumn(db, 'babies', 'weeks_at_birth', 'INTEGER');
     await db.execAsync('PRAGMA user_version = 4;');
   }
+
+  if (current < 5) {
+    // Which photos this phone has shared with (or fetched from) the family's photo storage.
+    await db.execAsync(`${PHOTO_SYNC} PRAGMA user_version = 5;`);
+  }
   await ensureColumns(db);
 }
 
@@ -102,7 +107,16 @@ async function addColumn(db: SQLiteDatabase, table: string, column: string, type
 async function ensureColumns(db: SQLiteDatabase) {
   await addColumn(db, 'babies', 'sex', 'TEXT');
   await addColumn(db, 'babies', 'weeks_at_birth', 'INTEGER');
+  await db.execAsync(PHOTO_SYNC);
 }
+
+/** state: 'uploaded' (this phone shared it) or 'downloaded' (fetched from the family's storage). */
+const PHOTO_SYNC = `CREATE TABLE IF NOT EXISTS photo_sync (
+  name TEXT PRIMARY KEY NOT NULL,
+  family_id TEXT NOT NULL,
+  state TEXT NOT NULL,
+  at INTEGER NOT NULL
+);`;
 
 const NOW = `CAST(strftime('%s', 'now') AS INTEGER) * 1000`;
 const UUID = `lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)), 2) || '-' ||

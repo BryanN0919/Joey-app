@@ -40,22 +40,24 @@ export function useNapReminder(opts: { enabled: boolean; babyId: string; babyNam
   // Re-run only when the time moves by a minute or more, not on every render.
   const atMinute = at === null ? null : Math.round(at / 60_000);
   useEffect(() => {
-    if (Platform.OS === 'web') return;
-    if (!enabled || atMinute === null || windowStart === null) {
-      cancelNapReminder(babyId);
-      return;
-    }
-    Notifications.scheduleNotificationAsync({
-      identifier: idFor(babyId),
-      content: {
-        title: `Nap window opens in ${REMIND_BEFORE_MIN} min`,
-        body: `${babyName}'s window opens at ${formatClock(windowStart, use24h)}. A good time to start winding down.`,
-        sound: true,
-        data: { url: '/sleep' },
-      },
-      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(atMinute * 60_000) },
-    }).catch((err) => console.warn('[joey] nap reminder failed', err));
+    scheduleNapReminder(babyId, babyName, enabled && atMinute !== null ? atMinute * 60_000 : null, windowStart, use24h);
   }, [enabled, babyId, babyName, atMinute, windowStart, use24h]);
+}
+
+/** Schedules (or with `at` null, cancels) the nap window reminder. Also used by the background task. */
+export async function scheduleNapReminder(babyId: string, babyName: string, at: number | null, windowStart: number | null, use24h: boolean) {
+  if (Platform.OS === 'web') return;
+  if (at === null || windowStart === null) return cancelNapReminder(babyId);
+  await Notifications.scheduleNotificationAsync({
+    identifier: idFor(babyId),
+    content: {
+      title: `Nap window opens in ${REMIND_BEFORE_MIN} min`,
+      body: `${babyName}'s window opens at ${formatClock(windowStart, use24h)}. A good time to start winding down.`,
+      sound: true,
+      data: { url: '/sleep' },
+    },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(at) },
+  }).catch((err) => console.warn('[joey] nap reminder failed', err));
 }
 
 /** Tapping a reminder opens its screen: the Sleep tab, or the sleep plan check-in. */

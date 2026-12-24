@@ -9,6 +9,7 @@ import { Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold, useFonts } fro
 import { AppStateProvider, useApp, useBaby } from '@/data/AppState';
 import { AuthProvider, useAuth } from '@/data/auth/AuthProvider';
 import { DATABASE_NAME, migrateDbIfNeeded } from '@/data/db';
+import { registerBackgroundPush } from '@/data/backgroundPush';
 import { SyncProvider, useSync } from '@/data/sync/SyncProvider';
 import { canLog, canManage } from '@/lib/permissions';
 import { STAGE_START, stageFor } from '@/lib/stage';
@@ -16,6 +17,8 @@ import { ToastProvider } from '@/components/Toast';
 import { ThemeProvider, useTheme } from '@/theme/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+// Pushes that arrive while Joey is in the background sync and move this phone's reminders.
+registerBackgroundPush();
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({ Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold });

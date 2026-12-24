@@ -231,7 +231,7 @@ test('local db: a phone already on version 3 gets the version 4 column (weeks at
   // Put the phone back to how it was before version 4.
   db.raw.exec('ALTER TABLE babies DROP COLUMN weeks_at_birth; PRAGMA user_version = 3;');
   await migrateDbIfNeeded(db);
-  assert.equal(all(db, 'PRAGMA user_version')[0].user_version, 4);
+  assert.equal(all(db, 'PRAGMA user_version')[0].user_version, 5, 'and on up to the current version');
   await repo.saveBaby(db, { id: babyId, name: 'Mia', birthDate: '2026-08-01', weeksAtBirth: 33 });
   assert.equal((await repo.getBaby(db))?.weeksAtBirth, 33);
 });
@@ -242,4 +242,12 @@ test('local db: a version number ahead of its columns repairs itself on start', 
   await migrateDbIfNeeded(db);
   assert.ok(all(db, 'PRAGMA table_info(babies)').some((c) => c.name === 'weeks_at_birth'));
   assert.ok(await repo.getBaby(db));
+});
+
+test('local db: a phone on version 4 gets the photo sync table (version 5)', async () => {
+  const { db } = await fresh();
+  db.raw.exec('DROP TABLE photo_sync; PRAGMA user_version = 4;');
+  await migrateDbIfNeeded(db);
+  assert.equal(all(db, 'PRAGMA user_version')[0].user_version, 5);
+  assert.deepEqual(all(db, 'SELECT * FROM photo_sync'), []);
 });

@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AppState as Native } from 'react-native';
 import { rememberedAccount } from '@/lib/stage';
+import { unregisterPush } from '../push';
 import { hasStoredSession, supabase } from '../supabase';
 
 type Account = { id: string; email: string | null };
@@ -69,6 +70,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setEnded(true);
       },
       signOut: async () => {
+        await unregisterPush(); // while still signed in, so this phone stops getting the account's pushes
         // 'local' signs out this phone only, not the person's other devices.
         await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
         localStorage.removeItem(KEY);

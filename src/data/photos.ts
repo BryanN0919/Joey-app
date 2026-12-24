@@ -1,9 +1,10 @@
-// Photos on entries. Saved in this phone's documents folder; entries keep only the file names, so a
-// caregiver on another phone sees that a photo exists but not the photo itself (no cloud storage yet).
+// Photos on entries. Saved in this phone's documents folder, and entries keep only the file names.
+// photoSync.ts shares them with the family's other phones through private Supabase Storage.
 import { Alert } from 'react-native';
 import { randomUUID } from 'expo-crypto';
 import { Directory, File, Paths } from 'expo-file-system';
 import * as ImagePicker from 'expo-image-picker';
+import type { PhotoFiles } from './photoSync';
 
 const folder = () => {
   const dir = new Directory(Paths.document, 'photos');
@@ -11,7 +12,7 @@ const folder = () => {
   return dir;
 };
 
-/** The local file for a saved photo, or null when it was taken on another phone. */
+/** The local file for a saved photo, or null until photo sync has fetched it from the family. */
 export function photoUri(name: string): string | null {
   const f = new File(folder(), name);
   return f.exists ? f.uri : null;
@@ -48,5 +49,27 @@ export function deletePhotos(names: string[]) {
     } catch {
       // already gone
     }
+  }
+}
+
+/** This phone's photo folder, for photo sync. */
+export const photoFiles: PhotoFiles = {
+  exists: (name) => new File(folder(), name).exists,
+  read: (name) => new File(folder(), name).bytes(),
+  remove: (name) => deletePhotos([name]),
+  list: () =>
+    folder()
+      .list()
+      .filter((f): f is File => f instanceof File)
+      .map((f) => ({ name: f.name, modified: f.modificationTime ?? null })),
+};
+
+/** "Delete all data" and signing out of a cleared phone: every photo goes too. */
+export function removeAllPhotos() {
+  try {
+    const dir = new Directory(Paths.document, 'photos');
+    if (dir.exists) dir.delete();
+  } catch {
+    // nothing to remove
   }
 }

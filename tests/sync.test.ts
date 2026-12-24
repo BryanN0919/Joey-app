@@ -335,3 +335,42 @@ test('babies: someone who can only log cannot add a baby, even past the app', as
   assert.equal((await repo.getBabies(a.db)).length, 1);
   assert.equal((await pendingCounts(b.db)).refused, 1);
 });
+
+test('sync: new entries are announced once to the other caregiver’s phone, edits and deletes are not', async () => {
+  const { buildMessages } = await import('../supabase/functions/notify-entries/message');
+  const { a, b, baby } = await family();
+  await asUser(server, b.user, `select public.register_push_token('ExponentPushToken[dad]', 'ios', true, array['diaper'], false, null, null, 'UTC')`);
+  const sent: ReturnType<typeof buildMessages>[] = [];
+  let pending: Promise<void> = Promise.resolve();
+  // What the notify-entries Edge Function does, with the real SQL.
+  a.api.notify = (ids) =>
+    (pending = (async () => {
+      const { rows } = await server.query<any>('select * from public.claim_push($1, $2)', [a.user, ids]);
+      sent.push(buildMessages(rows, Date.now()));
+    })());
+
+  const id = await wet(a, baby);
+  await a.sync();
+  await pending;
+  assert.equal(sent.length, 1);
+  assert.deepEqual(sent[0].map((m) => [m.to, m.title]), [['ExponentPushToken[dad]', 'Mom logged a diaper']]);
+
+  // Editing or deleting it, or syncing again, announces nothing new.
+  await repo.updateEntry(a.db, id, { startTime: Date.now() - 60_000, data: { kind: 'both' } }, (await a.me()).id);
+  await a.sync();
+  await repo.deleteEntry(a.db, id);
+  await a.sync();
+  await pending;
+  assert.equal(sent.length, 1);
+
+  // Dad's own entries never notify Dad.
+  b.api.notify = (ids) =>
+    (pending = (async () => {
+      const { rows } = await server.query<any>('select * from public.claim_push($1, $2)', [b.user, ids]);
+      sent.push(buildMessages(rows, Date.now()));
+    })());
+  await wet(b, baby);
+  await b.sync();
+  await pending;
+  assert.deepEqual(sent.at(-1), [], 'Mom has no phone registered, and Dad is never told about his own entry');
+});

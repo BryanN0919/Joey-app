@@ -6,11 +6,30 @@ import { retryDelay } from '@/lib/merge';
 import { useApp } from '../AppState';
 import { useAuth } from '../auth/AuthProvider';
 import { subscribe } from '../events';
-import { deleteAllData, getBaby } from '../repo';
+import { deleteAllData, getBaby, getMe } from '../repo';
 import { useLiveQuery } from '../hooks';
 import { supabase } from '../supabase';
 import { supabaseApi } from './api';
 import { pendingCounts, retryRefused, syncOnce } from './engine';
+import { photoFiles, removeAllPhotos } from '../photos';
+import { supabasePhotoStore } from '../photoStore';
+import { syncPhotos } from '../photoSync';
+import type { SQLiteDatabase } from 'expo-sqlite';
+
+let photosRunning = false;
+/** One photo round at a time; the next data sync starts another if needed. */
+async function runPhotoSync(db: SQLiteDatabase) {
+  if (photosRunning) return;
+  photosRunning = true;
+  try {
+    const me = await getMe(db);
+    if (me) await syncPhotos(db, { familyId: me.familyId, canLog: me.permission !== 'view', store: supabasePhotoStore, files: photoFiles });
+  } catch (err) {
+    console.info('[joey] photo sync will retry', (err as Error)?.message ?? err);
+  } finally {
+    photosRunning = false;
+  }
+}
 
 type Status = 'idle' | 'syncing' | 'offline' | 'error';
 type Sync = {
@@ -71,6 +90,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       if (data.session.user.id !== id) throw new Error('no_session');
       await syncOnce(db, supabaseApi, id);
       failures.current = 0;
+      runPhotoSync(db); // in the background: photos never hold up the rest of the sync
       setFoundBaby(!!(await getBaby(db)));
       setCheckedFor(id);
       setStatus('idle');
@@ -163,6 +183,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
         while (inFlight.current) await inFlight.current;
         setCheckedFor(null); // the next sign-in has to look its families up again
         await deleteAllData(db);
+        removeAllPhotos();
       },
     }),
     [status, accountId, checkedFor, foundBaby, baby, counts, signOut, db],

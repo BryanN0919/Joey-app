@@ -10,39 +10,17 @@ import { subscribe } from '@/data/events';
 import { useLiveQuery, useNow } from '@/data/hooks';
 import { arrivedFromOthers, entriesBetween, entriesOfType, maxEntryRowid } from '@/data/repo';
 import type { AnyEntry } from '@/data/types';
-import { caregiverAlert, inQuietHours, planReminders, type Planned } from '@/lib/reminders';
+import { caregiverAlert, inQuietHours, planReminders } from '@/lib/reminders';
+import { notificationsAllowed as allowed, syncScheduled } from '@/data/reminderRefresh';
+import { registerPush } from '@/data/push';
+import { useAuth } from '@/data/auth/AuthProvider';
 import { DAY } from '@/lib/time';
 
 const PREFIX = 'rem-';
 const ROWID_KEY = 'alertsSeenRowid';
 
-async function allowed() {
-  if (Platform.OS === 'web') return false;
-  const p = await Notifications.getPermissionsAsync().catch(() => null);
-  return !!p?.granted;
-}
-
-/** Replaces this baby's scheduled reminders with `planned`, touching only what changed. */
-async function syncScheduled(babyId: string, planned: Planned[]) {
-  const mine = `${PREFIX}${babyId}-`;
-  const scheduled = await Notifications.getAllScheduledNotificationsAsync().catch(() => []);
-  const want = new Map(planned.map((p) => [mine + p.key, p]));
-  for (const s of scheduled) {
-    if (!s.identifier.startsWith(mine)) continue;
-    const p = want.get(s.identifier);
-    const same = p && (s.content.data as { at?: number } | undefined)?.at === p.at && s.content.body === p.body;
-    if (same) want.delete(s.identifier);
-    else await Notifications.cancelScheduledNotificationAsync(s.identifier).catch(() => {});
-  }
-  if (!(await allowed())) return;
-  for (const [id, p] of want) {
-    await Notifications.scheduleNotificationAsync({
-      identifier: id,
-      content: { title: p.title, body: p.body, sound: true, data: { url: p.url, at: p.at } },
-      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(p.at) },
-    }).catch((err) => console.warn('[joey] reminder failed', err));
-  }
-}
+/** True once this phone gets real pushes, so sync-time alerts don't announce the same entry twice. */
+let remotePush = false;
 
 export function ReminderScheduler() {
   const db = useSQLiteContext();
@@ -72,7 +50,16 @@ export function ReminderScheduler() {
     syncScheduled(baby.id, planned);
   }, [planned, baby.id]);
 
-  // Caregiver alerts: look at what sync just brought in.
+  // Real pushes (development and store builds): keep the server's copy of this phone's choices current.
+  const { account } = useAuth();
+  useEffect(() => {
+    if (!account) return;
+    registerPush(prefs).then((state) => {
+      remotePush = state === 'ok';
+    });
+  }, [account, prefs]);
+
+  // Caregiver alerts without a push server (Expo Go): look at what sync just brought in.
   const latest = useRef({ prefs: prefs.caregivers, quiet: prefs.quiet, babies, me: me.id });
   useEffect(() => {
     latest.current = { prefs: prefs.caregivers, quiet: prefs.quiet, babies, me: me.id };
@@ -96,7 +83,7 @@ export function ReminderScheduler() {
         seen = rowid;
         await db.runAsync('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', ROWID_KEY, JSON.stringify(rowid));
         const { prefs: cp, quiet, babies: kids } = latest.current;
-        if (!cp.on || inQuietHours(Date.now(), quiet) || !(await allowed())) return;
+        if (remotePush || !cp.on || inQuietHours(Date.now(), quiet) || !(await allowed())) return;
         // Only fresh news: skip old entries that arrive late (a phone that was offline for a day).
         const fresh = entries.filter((e) => Date.now() - e.createdAt < 6 * 60 * 60_000);
         for (const kid of kids) {

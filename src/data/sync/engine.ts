@@ -88,6 +88,7 @@ async function linkFamilies(db: SQLiteDatabase, mine: Row[], touched: Set<Table>
 }
 
 async function pushAll(db: SQLiteDatabase, api: SyncApi, link: Link, touched: Set<Table>) {
+  const fresh: string[] = []; // new entries this caregiver logged, for push notifications
   for (const table of PUSHED) {
     for (;;) {
       // Only your own caregiver row can be changed this way.
@@ -107,6 +108,7 @@ async function pushAll(db: SQLiteDatabase, api: SyncApi, link: Link, touched: Se
         const r = results[i];
         // If it was edited again while uploading, the version moved on and it stays at 0.
         const settled = r.status === 'rejected' && !r.row ? 2 : 1;
+        if (table === 'entries' && r.status === 'ok' && sent.version === 1 && !sent.deleted_at && sent.created_by === link.caregiver_id) fresh.push(sent.id);
         await db.runAsync(`UPDATE ${table} SET synced = ? WHERE id = ? AND version = ? AND updated_at = ? AND synced = 0`, settled, sent.id, sent.version, sent.updated_at);
         if (r.status !== 'ok') {
           console.info(`[joey] sync ${table} ${r.status}${r.reason ? `: ${r.reason}` : ''}`);
@@ -117,6 +119,8 @@ async function pushAll(db: SQLiteDatabase, api: SyncApi, link: Link, touched: Se
       if (rows.length < BATCH) break;
     }
   }
+  // Never holds up or fails the sync: a missed push only means someone hears later.
+  if (fresh.length && api.notify) api.notify(fresh).catch((err) => console.info('[joey] push notify skipped', err?.message ?? err));
 }
 
 /** Returns true if a timer has to wait until this phone's own timer is uploaded. */
@@ -182,7 +186,7 @@ function fromLocal(row: Row): Row {
 
 /** This person was removed from the family: none of its data stays on their phone. */
 async function forgetFamily(db: SQLiteDatabase, familyId: string) {
-  for (const t of ['entries', 'active_timers', 'babies', 'caregivers', 'sync_state']) await db.runAsync(`DELETE FROM ${t} WHERE family_id = ?`, familyId);
+  for (const t of ['entries', 'active_timers', 'babies', 'caregivers', 'sync_state', 'photo_sync']) await db.runAsync(`DELETE FROM ${t} WHERE family_id = ?`, familyId);
   await db.runAsync('DELETE FROM families WHERE id = ?', familyId);
   await db.runAsync(
     'UPDATE sync_state SET active = 1 WHERE family_id = (SELECT family_id FROM sync_state LIMIT 1) AND NOT EXISTS (SELECT 1 FROM sync_state WHERE active = 1)',

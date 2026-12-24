@@ -541,7 +541,7 @@ export async function clearTimer(db: SQLiteDatabase, babyId: string, type: Timer
 
 /** Clears this phone only. Units, clock and Night Mode belong to the phone, so they stay. */
 export async function deleteAllData(db: SQLiteDatabase) {
-  await db.execAsync('DELETE FROM entries; DELETE FROM active_timers; DELETE FROM babies; DELETE FROM caregivers; DELETE FROM families; DELETE FROM sync_state;' + `DELETE FROM settings WHERE key LIKE '${BABY_KEY}%'; DELETE FROM settings WHERE key LIKE 'sleepPlan:%';`);
+  await db.execAsync('DELETE FROM entries; DELETE FROM active_timers; DELETE FROM babies; DELETE FROM caregivers; DELETE FROM families; DELETE FROM sync_state; DELETE FROM photo_sync;' + `DELETE FROM settings WHERE key LIKE '${BABY_KEY}%'; DELETE FROM settings WHERE key LIKE 'sleepPlan:%';`);
   notifyChange('entries');
   notifyChange('timers');
   notifyChange('babies');

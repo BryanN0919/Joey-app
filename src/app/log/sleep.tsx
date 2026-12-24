@@ -8,6 +8,7 @@ import { Icon } from '@/components/Icon';
 import { Ring } from '@/components/Ring';
 import { TimeField } from '@/components/TimeField';
 import { useSaved } from '@/components/Toast';
+import { PhotoField, useEntryPhotos } from '@/components/PhotoField';
 import { Button, Card, ChipGroup, LoggedBy, NotesField, Row, Segmented, SectionLabel, Sheet, T, ToggleRow } from '@/components/ui';
 import { useApp, useBaby, useMe } from '@/data/AppState';
 import { editEntry, logEntry, startSleep, stopSleep, undoStopSleep, type Undo } from '@/data/actions';
@@ -33,6 +34,8 @@ export default function LogSleep() {
   const db = useSQLiteContext();
   const router = useRouter();
   const saved = useSaved();
+  const pics = useEntryPhotos();
+  const loadPhotos = pics.load;
   const baby = useBaby();
   const { settings, timer } = useApp();
   const { c, cat, dark } = useTheme();
@@ -64,9 +67,10 @@ export default function LogSleep() {
       setHow(e.data.fellAsleepHow);
       setMood(e.data.wakeMood);
       setNotes(e.notes ?? '');
+      loadPhotos(e.data);
       setMeta({ createdBy: e.createdBy, updatedBy: e.updatedBy, updatedAt: e.updatedAt });
     });
-  }, [db, id]);
+  }, [db, id, loadPhotos]);
 
   const timerStart = sleepTimer ? firstStart(sleepTimer.segments) : null;
   const effectiveStart = mode === 'timer' ? (timerStart ?? now) : start;
@@ -88,10 +92,11 @@ export default function LogSleep() {
       await saveTimer(db, baby.id, 'sleep', [{ start }], me);
       undo = () => clearTimer(db, baby.id, 'sleep');
     } else if (id) {
-      undo = await editEntry(db, id, { startTime: start, endTime: end, notes, data: details }, me);
+      undo = await editEntry(db, id, { startTime: start, endTime: end, notes, data: pics.add(details) }, me);
     } else {
-      undo = await logEntry(db, { babyId: baby.id, type: 'sleep', startTime: start, endTime: end, notes, data: details }, me);
+      undo = await logEntry(db, { babyId: baby.id, type: 'sleep', startTime: start, endTime: end, notes, data: pics.add(details) }, me);
     }
+    pics.saved();
     saved(id ? 'Sleep updated' : still ? 'Sleep timer started' : 'Sleep saved', undo);
     router.back();
   };
@@ -99,7 +104,8 @@ export default function LogSleep() {
   const stopAndSave = async () => {
     if (!sleepTimer) return;
     const timer = sleepTimer;
-    const entryId = await stopSleep(db, timer, me, details, notes);
+    const entryId = await stopSleep(db, timer, me, pics.add(details), notes);
+    pics.saved();
     saved('Sleep saved', () => undoStopSleep(db, entryId, timer, me));
     router.back();
   };
@@ -258,6 +264,7 @@ export default function LogSleep() {
           <ChipGroup options={MOODS} value={mood} onChange={setMood} color={k.icon} />
         </View>
       ) : null}
+      <PhotoField value={pics.photos} onChange={pics.setPhotos} color={k.ink} />
       <NotesField value={notes} onChange={setNotes} />
 
       <LoggedBy

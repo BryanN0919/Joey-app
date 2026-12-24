@@ -11,4 +11,6 @@ export interface SyncApi {
   push(familyId: string, changes: { table: Table; row: Row }[]): Promise<PushResult[]>;
   /** Rows after `cursor`, lowest server_seq first. */
   pull(table: Table, familyId: string, cursor: number, limit: number): Promise<Row[]>;
+  /** New entries this phone just uploaded, so other caregivers get a push. Best effort, optional. */
+  notify?(entryIds: string[]): Promise<void>;
 }

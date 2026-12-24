@@ -1,0 +1,7 @@
+# Supabase CLI settings for this project. Only what differs from the defaults.
+project_id = "cxbxrcwexzvhhtrzxsdx"
+
+# notify-entries checks the caller's sign-in itself (auth.getUser), so the gateway's legacy
+# JWT check stays off: it would reject tokens signed with the project's newer signing keys.
+[functions.notify-entries]
+verify_jwt = false

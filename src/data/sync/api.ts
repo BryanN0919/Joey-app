@@ -22,4 +22,8 @@ export const supabaseApi: SyncApi = {
         .order('server_seq')
         .limit(limit),
     ) as Row[],
+  notify: async (entryIds) => {
+    const { error } = await supabase.functions.invoke('notify-entries', { body: { entryIds } });
+    if (error) throw error;
+  },
 };

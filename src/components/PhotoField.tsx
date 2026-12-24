@@ -1,13 +1,14 @@
-import { useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
 import { Icon } from '@/components/Icon';
 import { Button, SectionLabel, T } from '@/components/ui';
-import { addPhotos, photoUri } from '@/data/photos';
+import { addPhotos, deletePhotos, photoUri } from '@/data/photos';
+import type { PhotoData } from '@/data/types';
 import { useTheme } from '@/theme/theme';
 
 export const MAX_PHOTOS = 4;
 
-/** A saved photo, or a placeholder when it lives on another caregiver's phone. */
+/** A saved photo, or a placeholder while it downloads from another caregiver's phone. */
 export function Photo({ name, size, radius = 14 }: { name: string; size: number | 'fill'; radius?: number }) {
   const { c } = useTheme();
   const uri = photoUri(name);
@@ -19,7 +20,7 @@ export function Photo({ name, size, radius = 14 }: { name: string; size: number 
       <Icon name="camera" size={size === 'fill' ? 28 : Math.min(28, size / 3)} color={c.muted} strokeWidth={1.8} />
       {big ? (
         <T size={10} muted style={{ textAlign: 'center' }}>
-          On another phone
+          Photo on its way
         </T>
       ) : null}
     </View>
@@ -69,4 +70,29 @@ export function PhotoField({ value, onChange, color }: { value: string[]; onChan
       ) : null}
     </View>
   );
+}
+
+/** Photos for a sheet that saves on its own: load them from the entry, add them to what's saved, tidy up after. */
+export function useEntryPhotos() {
+  const [photos, setPhotos] = useState<string[]>([]);
+  const kept = useRef<string[]>([]);
+  // Stable, so a sheet's load effect can list it as a dependency.
+  const load = useCallback((data: unknown) => {
+    const p = (data as PhotoData | undefined)?.photos ?? [];
+    kept.current = p;
+    setPhotos(p);
+  }, []);
+  return {
+    photos,
+    setPhotos,
+    load,
+    /** The entry's data with its photos (none: no `photos` key, so removing the last one clears it). */
+    add: <T extends object>(data: T): T & PhotoData => (photos.length ? { ...data, photos } : data),
+    /** After a successful save: delete the files of photos taken off this entry. */
+    saved: () => {
+      const removed = kept.current.filter((p) => !photos.includes(p));
+      if (removed.length) deletePhotos(removed);
+      kept.current = photos;
+    },
+  };
 }
